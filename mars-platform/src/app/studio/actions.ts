@@ -45,6 +45,7 @@ export async function savePlan(_: ActionState, form: FormData) {
     // Only text that already exists in the plan can be replaced, addressed as "pillars.0.name".
     const edit = (value: unknown, path: string): unknown => {
       if (typeof value === "string") return form.has(path) ? field(form, path) : value;
+      if (typeof value === "number") return value;
       if (Array.isArray(value)) return value.map((v, i) => edit(v, `${path}.${i}`));
       return Object.fromEntries(Object.entries(value as object).map(([k, v]) => [k, edit(v, path ? `${path}.${k}` : k)]));
     };
@@ -125,7 +126,7 @@ export async function saveSettings(_: ActionState, form: FormData) {
   return perform(async () => {
     const meta = field(form, "meta_business_id", 40);
     if (meta && !/^\d+$/.test(meta)) throw new flow.RuleError("رقم نشاط Meta لازم يكون أرقام بس.");
-    await run("update settings set playbook = $1, meta_business_id = $2", [field(form, "playbook", 30_000), meta]);
+    await run("update settings set playbook = $1, meta_business_id = $2, team_review = $3", [field(form, "playbook", 30_000), meta, form.has("team_review")]);
   });
 }
 /** Gives a locked-out client a temporary password and signs out their devices. */
@@ -154,4 +155,38 @@ export async function saveAiKey(_: ActionState, form: FormData) {
 export async function removeAiKey() {
   await requireAdmin();
   return perform(async () => { await run("update settings set ai_key = ''"); }, "المفتاح اتمسح.");
+}
+export async function confirmPayment(_: ActionState, form: FormData) {
+  await requireAdmin();
+  return perform(() => flow.confirmPayment(uuid(form), project(form)));
+}
+export async function rejectPayment(_: ActionState, form: FormData) {
+  await requireAdmin();
+  return perform(() => flow.rejectPayment(uuid(form), project(form)));
+}
+export async function closeRequest(_: ActionState, form: FormData) {
+  await requireAdmin();
+  return perform(async () => { await run("update team_requests set done = true where id = $1 and project_id = $2", [uuid(form), project(form)]); });
+}
+export async function addPackage(_: ActionState, form: FormData) {
+  await requireAdmin();
+  return perform(async () => {
+    const whole = (name: string, min: number, max: number, label: string) => {
+      const v = Number(field(form, name));
+      if (!Number.isInteger(v) || v < min || v > max) throw new flow.RuleError(`${label} لازم يكون رقم صحيح من ${min} لـ ${max}.`);
+      return v;
+    };
+    const name = field(form, "name", 100), currency = field(form, "currency"), period = field(form, "period");
+    if (!name || !["EGP", "SAR", "AED", "USD"].includes(currency) || !["month", "quarter"].includes(period)) throw new flow.RuleError("كمل بيانات الباقة.");
+    await run("insert into packages (name, description, price, currency, period, posts_per_month, shoots_per_month) values ($1,$2,$3,$4,$5,$6,$7)",
+      [name, field(form, "description", 500), whole("price", 1, 10_000_000, "السعر"), currency, period, whole("posts_per_month", 1, 60, "عدد القطع"), whole("shoots_per_month", 0, 12, "عدد الجلسات")]);
+  }, "الباقة اتضافت.");
+}
+export async function removePackage(_: ActionState, form: FormData) {
+  await requireAdmin();
+  return perform(async () => { await run("update packages set active = false where id = $1", [uuid(form)]); });
+}
+export async function savePaymentInfo(_: ActionState, form: FormData) {
+  await requireAdmin();
+  return perform(async () => { await run("update settings set payment_info = $1", [field(form, "payment_info", 2000)]); });
 }

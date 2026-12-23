@@ -34,7 +34,11 @@ async function withContent() {
   await flow.runJob((await flow.answerStrategy(s.id, id, true, ""))!);
   return { id, items: await flow.getItems(id) };
 }
-beforeEach(() => run(`delete from "user" where email like '%@test.example'`));
+beforeEach(async () => {
+  await run(`delete from "user" where email like '%@test.example'`);
+  await run("delete from packages");
+  await run("update settings set team_review = true");
+});
 after(() => pool.end());
 
 test("interview fills the brief and closes only when the essentials are there", async () => {
@@ -160,4 +164,75 @@ test("a saved key is unreadable in storage and useless if tampered with", async 
   assert.equal(decrypt(stored), "sk-ant-example");
   const b = Buffer.from(stored, "base64"); b[b.length - 1]! ^= 1;
   assert.equal(decrypt(b.toString("base64")), null);
+});
+
+// ---------- The AI running the journey by itself ----------
+
+const autopilot = () => run("update settings set team_review = false");
+async function paid() {
+  await autopilot();
+  const id = await client();
+  const pack = (await one<{ id: string }>("insert into packages (name, price, period, posts_per_month, shoots_per_month) values ('اختبار', 100, 'quarter', 6, 1) returning id"))!.id;
+  await rejects(flow.submitPayment(id, pack, "01000000000", "123"), /ملف/);
+  await flow.saveBrief(id, full);
+  await flow.completeBrief(id);
+  await flow.submitPayment(id, pack, "01000000000", "123");
+  return { id, pack, payment: (await flow.pendingPayment(id))! };
+}
+
+test("payment: nothing starts before it is confirmed, then the plan reaches the client directly", async () => {
+  const { id, pack, payment } = await paid();
+  await rejects(flow.submitPayment(id, pack, "01000000000", "123"), /قبل كده/);
+  await rejects(flow.startStrategy(id), /الاشتراك/);
+  await rejects(flow.confirmPayment(payment.id, await client()), /اتراجعت/);
+  const job = (await flow.confirmPayment(payment.id, id))!;
+  await rejects(flow.confirmPayment(payment.id, id), /اتراجعت/);
+  await flow.runJob(job);
+  const p = (await flow.getProject(id))!;
+  assert.deepEqual([p.status, p.posts_per_month, p.package_name], ["active", 6, "اختبار"]);
+  assert.equal((await flow.latestStrategy(id))!.status, "client_review");
+});
+
+test("a rejected payment leaves the client unsubscribed and able to try again", async () => {
+  const { id, pack, payment } = await paid();
+  await flow.rejectPayment(payment.id, id);
+  assert.equal((await flow.getProject(id))!.status, "lead");
+  await flow.submitPayment(id, pack, "01000000000", "456");
+});
+
+test("changes are made by the AI, up to the limit, then a person takes over", async () => {
+  const { id, payment } = await paid();
+  await flow.runJob((await flow.confirmPayment(payment.id, id))!);
+  for (let i = 0; i < 3; i++) await flow.runJob((await flow.answerStrategy((await flow.latestStrategy(id))!.id, id, false, "غيّر"))!);
+  const s = (await flow.latestStrategy(id))!;
+  assert.deepEqual([s.version, s.status], [4, "client_review"]);
+  assert.equal(await flow.answerStrategy(s.id, id, false, "كمان"), undefined);
+  assert.equal((await flow.latestStrategy(id))!.status, "changes_requested");
+});
+
+test("content goes straight to the client and comes back rewritten", async () => {
+  const { id, payment } = await paid();
+  await flow.runJob((await flow.confirmPayment(payment.id, id))!);
+  await flow.runJob((await flow.answerStrategy((await flow.latestStrategy(id))!.id, id, true, ""))!);
+  const item = (await flow.getItems(id))[0]!;
+  assert.equal(item.status, "client_review");
+  await flow.runJob((await flow.answerItems(id, item.id, false, "أقصر"))!);
+  const again = (await flow.getItems(id)).find((i) => i.id === item.id)!;
+  assert.equal(again.status, "client_review");
+  assert.match(again.caption, /أقصر/);
+});
+
+test("account manager: answers, starts a change, and hands over to people", async () => {
+  const { id, payment } = await paid();
+  assert.equal((await flow.sendSupport(id, "أهلا")).job, undefined);
+  assert.match((await flow.sendSupport(id, "عدل الخطة")).reply, /عدل|التعديل/); // no plan yet: nothing breaks
+  await flow.runJob((await flow.confirmPayment(payment.id, id))!);
+  await flow.runJob((await flow.sendSupport(id, "عدل الخطة وركز على الفطار")).job!);
+  assert.equal((await flow.latestStrategy(id))!.version, 2);
+  await flow.answerStrategy((await flow.latestStrategy(id))!.id, id, true, "");
+  const refused = await flow.sendSupport(id, "عدل الخطة تاني");
+  assert.match(refused.reply, /ما اتنفذش/);
+  await flow.sendSupport(id, "عايز حد من الفريق يكلمني");
+  assert.equal((await rows("select 1 from team_requests where project_id = $1", [id])).length, 1);
+  assert.equal((await flow.getMessages(id)).length, 0, "the two chats stay apart");
 });

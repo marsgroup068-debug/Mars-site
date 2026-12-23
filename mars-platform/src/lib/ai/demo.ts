@@ -29,7 +29,15 @@ export const demo: Provider = {
     return { value: { brief: update, reply: next ? QUESTIONS[next.key] : "كده الصورة كملت. راجع الملف، ولو كله تمام اضغط \"اعتمد الملف\"." } };
   },
 
-  async strategy(_prompt, { brief: b }) {
+  async support(_system, history) {
+    const said = history.at(-1)!.content;
+    if (/عدل|غير|تعديل/.test(said)) return { value: { reply: "تمام، بعت التعديل ده يتنفذ في الخطة.", action: "change_plan", item_number: null, note: said } };
+    if (/كلم|حد من|اتصل/.test(said)) return { value: { reply: "وصلت طلبك لفريق مارس.", action: "team", item_number: null, note: said } };
+    return { value: { reply: "ده رد تجريبي ثابت. مع الذكاء الاصطناعي الحقيقي هرد على سؤالك من خطتك ومحتواك.", action: "none", item_number: null, note: null } };
+  },
+
+  async strategy(_prompt, project) {
+    const b = project.brief;
     const name = b.business_name ?? "النشاط";
     return { value: {
       summary: `خطة 3 شهور لـ ${name}. نبدأ بالتعريف وبناء الثقة، وبعدها نحول المهتمين لعملاء. (نص تجريبي)`,
@@ -49,15 +57,16 @@ export const demo: Provider = {
       month_1: { theme: "اتعرف علينا", focus: "الحكاية والمكان والناس", campaign: "سلسلة ريلز تعريفية" },
       month_2: { theme: "ليه إحنا", focus: "الثقة والإجابة على الاعتراضات", campaign: "أسئلة وأجوبة كل أسبوع" },
       month_3: { theme: "جرب بنفسك", focus: "تحويل المهتمين لعملاء", campaign: "دعوة للتجربة" },
+      shoots: [1, 2, 3].map((month) => ({ month, sessions: Math.min(1, project.shoots_per_month), reason: "تصوير ريلز الشهر في زيارة واحدة" })),
       ads: "تمويل أفضل ريلز بعد أول أسبوعين، على نطاق محلي. القرار والميزانية للميديا باير.",
       assumptions: b.ad_budget ? [] : ["ميزانية الإعلانات لسه متحددتش."],
     } };
   },
 
-  async content(_prompt, project, strategy) {
+  async content(_prompt, project, strategy, sessions) {
     const name = project.brief.business_name ?? "المكان";
     return { value: { items: Array.from({ length: project.posts_per_month }, (_, i) => {
-      const filmed = project.shoots_per_month > 0 && i % 3 === 0;
+      const filmed = sessions > 0 && i % 3 === 0;
       const pillar = strategy.pillars[i % strategy.pillars.length]!;
       return {
         day: Math.min(30, 1 + Math.floor((i * 30) / project.posts_per_month)),

@@ -5,6 +5,23 @@ import { BRIEF_FIELDS, PLATFORMS, type Brief } from "@/lib/schemas";
 import { requireClient } from "@/lib/session";
 import * as flow from "@/lib/workflow";
 import { AIError } from "@/lib/ai";
+import { after } from "next/server";
+
+export async function supportChat(message: string): Promise<{ error: string } | { reply: string }> {
+  const { project } = await requireClient();
+  try {
+    const { reply, job } = await flow.sendSupport(project.id, String(message));
+    if (job) after(() => flow.runJob(job));
+    return { reply };
+  } catch (e) {
+    if (e instanceof flow.RuleError || e instanceof AIError) return { error: e.message };
+    throw e;
+  }
+}
+export async function pay(_: ActionState, form: FormData) {
+  const { project } = await requireClient();
+  return perform(() => flow.submitPayment(project.id, uuid(form, "package"), field(form, "phone", 30), field(form, "reference", 200)), "وصلنا.");
+}
 
 export async function chat(message: string): Promise<{ error: string } | { reply: string; brief: Brief }> {
   const { project } = await requireClient();

@@ -31,6 +31,15 @@ export const InterviewTurn = z.object({
 });
 export type InterviewTurn = z.infer<typeof InterviewTurn>;
 
+/** One reply from the account manager who stays with the client after the interview. */
+export const SupportTurn = z.object({
+  reply: text.describe("الرسالة اللي العميل هيقراها"),
+  action: z.enum(["none", "change_plan", "change_item", "team"]),
+  item_number: z.number().int().nullable().describe("رقم القطعة مع change_item بس"),
+  note: note.describe("المطلوب بالتفصيل مع أي action غير none"),
+});
+export type SupportTurn = z.infer<typeof SupportTurn>;
+
 export const PLATFORMS = ["Instagram", "Facebook", "TikTok", "YouTube", "LinkedIn", "Snapchat", "X"] as const;
 export const FORMATS = ["ريل", "تصميم", "كاروسيل", "ستوري"] as const;
 
@@ -44,6 +53,8 @@ export const Strategy = z.object({
   pillars: z.array(z.object({ name: text, purpose: text, examples: text })),
   channels: z.array(z.object({ platform: z.enum(PLATFORMS), role: text })),
   month_1: Month, month_2: Month, month_3: Month,
+  shoots: z.array(z.object({ month: z.number().int().describe("1 أو 2 أو 3"), sessions: z.number().int(), reason: text }))
+    .describe("جلسات التصوير اللي الخطة محتاجاها، صف لكل شهر"),
   ads: text.describe("مقترح الإعلانات الممولة، لمراجعة الميديا باير"),
   assumptions: z.array(text).describe("أي معلومة ناقصة افترضناها ومحتاجة تأكيد"),
 });

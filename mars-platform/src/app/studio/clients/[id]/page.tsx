@@ -3,13 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/forms";
 import { Empty, ItemBody, ItemHead, StrategyView, Tag, Working } from "@/components/ui";
-import { pieces } from "@/lib/count";
 import { one, rows } from "@/lib/db";
 import { showDateTime } from "@/lib/dates";
 import { BRIEF_FIELDS, FORMATS, PLATFORMS } from "@/lib/schemas";
 import { requireAdmin } from "@/lib/session";
 import type { Channel, Item, Job, Project, Resource, Shoot } from "@/lib/types";
-import { getItems, getMessages, getProject, itemsToShoot, latestJobs, latestStrategy, missingFields } from "@/lib/workflow";
+import { money, pieces } from "@/lib/count";
+import { getItems, pendingPayment, getMessages, getProject, itemsToShoot, latestJobs, latestStrategy, missingFields } from "@/lib/workflow";
 import * as act from "../../actions";
 
 export const metadata: Metadata = { title: "ملف عميل" };
@@ -38,7 +38,8 @@ export default async function Page({ params, searchParams }: PageProps<"/studio/
 const Id = ({ p, id }: { p: Project; id?: string }) => <><input type="hidden" name="project" value={p.id} />{id && <input type="hidden" name="id" value={id} />}</>;
 
 async function Overview({ p }: { p: Project }) {
-  const [messages, channels, usage] = await Promise.all([getMessages(p.id), rows<Channel>("select * from channels where project_id = $1 order by created_at", [p.id]),
+  const [messages, support, payment, requests, channels, usage] = await Promise.all([getMessages(p.id), getMessages(p.id, "support"), pendingPayment(p.id),
+    rows<{ id: string; note: string }>("select id, note from team_requests where project_id = $1 and not done order by created_at", [p.id]), rows<Channel>("select * from channels where project_id = $1 order by created_at", [p.id]),
     one<{ input: number; output: number }>("select coalesce(sum(input_tokens), 0)::int as input, coalesce(sum(output_tokens), 0)::int as output from ai_usage where project_id = $1", [p.id])]);
   const missing = missingFields(p.brief);
   return (
@@ -52,6 +53,12 @@ async function Overview({ p }: { p: Project }) {
         </ActionForm>
       </section>
       <section>
+        {payment && <div className="notice"><h2>دفعة مستنية تأكيد</h2>
+          <p><b>{payment.package_name}</b>، {money(payment.amount, payment.currency)}<br />موبايل: <bdi>{payment.phone}</bdi><br />رقم العملية: <bdi>{payment.reference}</bdi></p>
+          <p>أول ما تأكد، الاشتراك يتفعل والخطة تتكتب لوحدها.</p>
+          <div className="row"><ActionForm action={act.confirmPayment} submit="الفلوس وصلت" ask="اتأكدت إن المبلغ وصل فعلا؟"><Id p={p} id={payment.id} /></ActionForm>
+            <ActionForm action={act.rejectPayment} submit="ما وصلتش" tone="danger" ask="ترفض الدفعة؟ العميل هيقدر يبعت تاني."><Id p={p} id={payment.id} /></ActionForm></div></div>}
+        {requests.map((r) => <div className="notice" key={r.id}><p><b>العميل محتاج:</b> {r.note}</p><ActionForm action={act.closeRequest} submit="خلصت" tone="quiet"><Id p={p} id={r.id} /></ActionForm></div>)}
         <h2>الاشتراك</h2>
         <ActionForm action={act.saveSubscription} submit="احفظ الاشتراك" className="stack"><Id p={p} />
           <label>الحالة<select name="status" defaultValue={p.status}><option value="lead">لسه ما اشتركش</option><option value="active">مشترك</option><option value="paused">متوقف</option></select></label>
@@ -66,6 +73,7 @@ async function Overview({ p }: { p: Project }) {
           : <p className="sub">العميل لسه ما ضافش حسابات.</p>}
         <h2>جلسة التعارف</h2>
         {messages.length ? <details><summary>اقرا المحادثة</summary><div className="lines">{messages.map((m) => <p key={m.id} className={m.role === "user" ? "me" : "them"}>{m.content}</p>)}</div></details> : <p className="sub">لسه ما بدأتش.</p>}
+        {support.length > 0 && <details><summary>محادثة مدير الحساب</summary><div className="lines">{support.map((m) => <p key={m.id} className={m.role === "user" ? "me" : "them"}>{m.content}</p>)}</div></details>}
         <h2>الدعم</h2>
         <ActionForm action={act.resetPassword} submit="اعمل كلمة مرور مؤقتة" tone="quiet" ask="كلمة مرور العميل الحالية هتقف وهيخرج من كل أجهزته. تكمل؟"><Id p={p} /></ActionForm>
         <p className="hint">استهلاك الذكاء الاصطناعي: {(usage!.input / 1000).toFixed(1)} ألف توكن داخل، {(usage!.output / 1000).toFixed(1)} ألف خارج.</p>
@@ -76,10 +84,11 @@ async function Overview({ p }: { p: Project }) {
 
 const PLAN_LABELS: Record<string, string> = {
   summary: "الملخص", positioning: "مكانه في السوق", tone: "أسلوب الكلام", objectives: "الأهداف", goal: "الهدف", metric: "المقياس", audiences: "الجمهور", segment: "الشريحة",
-  need: "محتاج إيه", message: "الرسالة", pillars: "محاور المحتوى", name: "الاسم", purpose: "الغرض", examples: "أمثلة", channels: "القنوات", role: "دورها",
+  shoots: "التصوير", reason: "السبب", need: "محتاج إيه", message: "الرسالة", pillars: "محاور المحتوى", name: "الاسم", purpose: "الغرض", examples: "أمثلة", channels: "القنوات", role: "دورها",
   month_1: "الشهر 1", month_2: "الشهر 2", month_3: "الشهر 3", theme: "العنوان", focus: "التركيز", campaign: "الحملة", ads: "الإعلانات الممولة", assumptions: "محتاج تأكيد",
 };
 function PlanFields({ value, path = "", label = "" }: { value: unknown; path?: string; label?: string }) {
+  if (typeof value === "number") return null;
   if (typeof value === "string") return path.endsWith(".platform") ? <p dir="ltr"><b>{value}</b></p> : <label>{label}<textarea name={path} rows={2} defaultValue={value} /></label>;
   const entries = Array.isArray(value) ? value.map((v, i) => [String(i), v, `${label} ${i + 1}`] as const) : Object.entries(value as object).map(([k, v]) => [k, v, PLAN_LABELS[k] ?? k] as const);
   const inner = entries.map(([k, v, l]) => <PlanFields key={k} value={v} path={path ? `${path}.${k}` : k} label={l} />);
@@ -95,7 +104,7 @@ async function Plan({ p, jobs }: { p: Project; jobs: Job[] }) {
       <Working jobs={jobs} kind="strategy" label="بنكتب الخطة" />
       {!s && !busy && (p.status === "active" && p.brief_completed_at
         ? <ActionForm action={act.generatePlan} submit="اكتب الخطة"><Id p={p} /></ActionForm>
-        : <Empty title="لسه بدري على الخطة"><p>{p.brief_completed_at ? "فعّل الاشتراك الأول." : "العميل لسه ما اعتمدش ملف نشاطه."}</p></Empty>)}
+        : <Empty title="لسه بدري على الخطة"><p>{p.brief_completed_at ? "لسه مستنيين تأكيد الدفع." : "العميل لسه ما اعتمدش ملف نشاطه."}</p></Empty>)}
       {s && <>
         <div className="title"><h2>النسخة {s.version}</h2><Tag status={s.status} /></div>
         {s.client_note && <p className="notice"><b>العميل طلب:</b> {s.client_note}</p>}

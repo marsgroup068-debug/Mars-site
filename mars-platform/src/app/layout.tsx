@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
   title: { default: "مارس بزنس سوليوشن", template: "%s | مارس" },
-  description: "وكالة تسويق بالذكاء الاصطناعي وبإشراف فريق مارس: خطة 3 شهور، سكريبتات، تصميمات، وتصوير.",
+  description: "وكالة تسويق بالذكاء الاصطناعي: خطة 90 يوم، سكريبتات، تصميمات، وتصوير مع فريق مارس.",
 };
 export const viewport: Viewport = { themeColor: "#000000" };
 

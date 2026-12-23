@@ -8,7 +8,7 @@ import { requireAdmin } from "@/lib/session";
 
 export const metadata: Metadata = { title: "الاستوديو" };
 type Row = {
-  id: string; status: string; name: string; business: string | null; briefed: boolean; plan: string | null; months: number; month_end: boolean;
+  id: string; status: string; payment: string | null; requests: number; name: string; business: string | null; briefed: boolean; plan: string | null; months: number; month_end: boolean;
   drafts: number; changes: number; to_shoot: number; to_produce: number; shoot_moves: number; shoots_due: number; grants: number; running: number; failed: number;
 };
 const n = (sql: string) => `(select count(*)::int from ${sql})`;
@@ -16,7 +16,9 @@ const n = (sql: string) => `(select count(*)::int from ${sql})`;
 export default async function Studio() {
   await requireAdmin();
   const list = await rows<Row>(`
-    select p.id, p.status, u.name, p.brief->>'business_name' as business, p.brief_completed_at is not null as briefed,
+    select p.id, p.status, u.name,
+      (select package_name from payments y where y.project_id = p.id and y.status = 'pending') as payment,
+      ${n("team_requests q where q.project_id = p.id and not q.done")} as requests, p.brief->>'business_name' as business, p.brief_completed_at is not null as briefed,
       (select status from strategies s where s.project_id = p.id order by version desc limit 1) as plan,
       (select coalesce(max(month), 0)::int from content_items c where c.project_id = p.id) as months,
       not exists (select 1 from content_items c where c.project_id = p.id and c.status in ('draft', 'client_review', 'changes_requested')) as month_end,
@@ -27,14 +29,16 @@ export default async function Studio() {
       ${n("shoots h where h.project_id = p.id and h.status = 'change_requested'")} as shoot_moves,
       ${n("shoots h where h.project_id = p.id and h.status = 'confirmed' and h.starts_at < now()")} as shoots_due,
       ${n("channels c where c.project_id = p.id and c.access = 'granted'")} as grants,
-      ${n("jobs j where j.project_id = p.id and j.kind <> 'interview' and j.status = 'running' and j.created_at > now() - interval '15 minutes'")} as running,
-      (select count(*)::int from (select distinct on (lock_key) status, created_at from jobs j where j.project_id = p.id and kind <> 'interview' order by lock_key, created_at desc) x
+      ${n("jobs j where j.project_id = p.id and j.kind not in ('interview', 'support') and j.status = 'running' and j.created_at > now() - interval '15 minutes'")} as running,
+      (select count(*)::int from (select distinct on (lock_key) status, created_at from jobs j where j.project_id = p.id and kind not in ('interview', 'support') order by lock_key, created_at desc) x
         where x.status = 'failed' or (x.status = 'running' and x.created_at < now() - interval '15 minutes')) as failed
     from projects p join "user" u on u.id = p.owner_id where u.role = 'client' order by p.created_at desc`);
 
   const tasks = list.flatMap((r) => {
     const t: [text: string, tab: string][] = [];
-    if (r.status === "lead" && r.briefed) t.push(["خلص ملف نشاطه. اتفق معاه على الباقة وفعّل الاشتراك", "overview"]);
+    if (r.payment) t.push([`دفع باقة ${r.payment}. اتأكد إن الفلوس وصلت`, "overview"]);
+    else if (r.status === "lead" && r.briefed) t.push(["خلص ملف نشاطه ولسه ما دفعش", "overview"]);
+    if (r.requests) t.push(["طلب حاجة محتاجة رد منك", "overview"]);
     if (r.status !== "active") return t.map(([text, tab]) => ({ r, text, tab }));
     if (r.shoot_moves) t.push(["طلب ميعاد تصوير تاني", "shoots"]);
     if (r.to_shoot) t.push([`جلسة تصوير مطلوبة لـ ${pieces(r.to_shoot)}`, "shoots"]);

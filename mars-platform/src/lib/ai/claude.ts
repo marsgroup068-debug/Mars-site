@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { z } from "zod";
-import { ContentFields, ContentMonth, InterviewTurn, Strategy } from "../schemas";
+import { ContentFields, ContentMonth, InterviewTurn, Strategy, SupportTurn } from "../schemas";
 import { AIError, type Prompt, type Provider, type Result } from "./index";
 
 const model = () => process.env.AI_MODEL || "claude-opus-5-6";
@@ -59,6 +59,7 @@ const single = (p: Prompt): [string, Anthropic.Beta.BetaMessageParam[]] => [p.sy
 
 export const claude = (key: string | undefined): Provider => ({
   interview: (system, history) => ask(key, InterviewTurn, "low", system, history.map(({ role, content }) => ({ role, content }))),
+  support: (system, history) => ask(key, SupportTurn, "low", system, history.map(({ role, content }) => ({ role, content }))),
   strategy: (prompt) => ask(key, Strategy, "high", ...single(prompt)),
   content: (prompt) => ask(key, ContentMonth, "medium", ...single(prompt)),
   rewrite: (prompt) => ask(key, ContentFields, "medium", ...single(prompt)),

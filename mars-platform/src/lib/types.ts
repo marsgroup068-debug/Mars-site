@@ -21,8 +21,14 @@ export type Shoot = {
 };
 export type Channel = { id: string; platform: string; url: string; access: "none" | "granted" | "verified" };
 export type Resource = { id: string; project_id: string | null; kind: "design" | "editing"; title: string; url: string; notes: string };
-export type Settings = { playbook: string; meta_business_id: string };
+export type Settings = { playbook: string; meta_business_id: string; team_review: boolean; payment_info: string };
+export type Offer = { name: string; description: string; price: number; currency: string; period: "month" | "quarter"; posts_per_month: number; shoots_per_month: number };
+export type Package = Offer & { id: string; active: boolean };
+export type Payment = {
+  id: string; project_id: string; package_name: string; amount: number; currency: string; period: "month" | "quarter";
+  posts_per_month: number; shoots_per_month: number; phone: string; reference: string; status: "pending" | "confirmed" | "rejected"; created_at: Date;
+};
 export type Job = {
-  id: string; project_id: string; kind: "interview" | "strategy" | "content" | "rewrite"; lock_key: string;
-  params: { instructions?: string; month?: number; itemId?: string }; status: "running" | "done" | "failed"; error: string;
+  id: string; project_id: string; kind: "interview" | "support" | "strategy" | "content" | "rewrite"; lock_key: string;
+  params: { instructions?: string; month?: number; itemId?: string; auto?: boolean }; status: "running" | "done" | "failed"; error: string;
 };

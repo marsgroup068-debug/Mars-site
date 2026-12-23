@@ -114,3 +114,6 @@ footer.band { display: grid; justify-items: start; } footer.band p { margin-top:
   dl > div { grid-template-columns: minmax(0, 1fr); } .pitch { margin-block: 0 auto; padding-bottom: 340px; } .planet { --s: 440px; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+.packages { border: 0; padding: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; } .packages legend { margin-bottom: 10px; }
+.packages label { position: relative; cursor: pointer; border: 2px solid var(--line); border-radius: 12px; padding: 20px; font-weight: 400; align-content: start; } .packages label:has(:checked) { border-color: var(--red); } .packages label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
+.packages input { position: absolute; top: 20px; inset-inline-end: 20px; width: 20px; min-height: 20px; accent-color: var(--red); } .packages label > span { display: grid; gap: 4px; } .packages strong { font-size: 28px; line-height: 1.3; }

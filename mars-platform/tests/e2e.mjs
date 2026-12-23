@@ -64,53 +64,52 @@ try {
   await press(client, "اعتمد الملف");
   await client.getByRole("heading", { name: "ملف نشاطك", level: 1 }).waitFor();
 
-  await admin.goto(`${base}/studio`);
-  await admin.getByRole("link", { name: /كافيه زحل.*خلص ملف نشاطه/ }).click();
-  await admin.getByLabel("الحالة").selectOption("active");
-  await admin.getByLabel("اسم الباقة").fill("باقة التجربة");
-  await press(admin, "احفظ الاشتراك");
-  await admin.getByRole("link", { name: "الخطة", exact: true }).click();
-  await admin.getByRole("heading", { name: "النسخة 1" }).waitFor();
-  await client.goto(`${base}/app/plan`);
-  await client.getByText("الخطة لسه بتتجهز").waitFor(); // drafts stay with the team
-  await admin.getByText("عدّلها بإيدك").click();
-  await admin.getByLabel("الملخص").fill("خطة معدلة بإيد الفريق.");
-  await press(admin, "احفظ التعديل");
-  await admin.locator(".lead", { hasText: "خطة معدلة بإيد الفريق." }).waitFor();
-  await press(admin, "ابعتها للعميل");
-  await admin.locator(".tag", { hasText: "مستني العميل" }).waitFor();
+  // Packages and payment
+  await admin.goto(`${base}/studio/packages`);
+  await admin.getByLabel("الاسم").fill("باقة التجربة"); await admin.getByLabel("السعر", { exact: true }).fill("1000");
+  await press(admin, "ضيف الباقة");
+  await admin.locator(".channels", { hasText: "باقة التجربة" }).waitFor();
+  await admin.getByLabel("بيظهر للعميل مع الباقات").fill("تعليمات دفع تجريبية."); await press(admin, "احفظ");
+  await admin.getByText("اتحفظ.").waitFor(); await phone(admin, "/studio/packages");
 
-  await client.goto(`${base}/app`); await shot(client, "04-client-home"); await phone(client, "/app", "05-client-home-phone");
-  await client.goto(`${base}/app/plan`); await shot(client, "06-plan");
+  await client.getByRole("link", { name: "اختار الباقة" }).click();
+  await client.getByText("تعليمات دفع تجريبية.").waitFor(); await shot(client, "04-subscribe"); await phone(client, "/app/subscribe");
+  await client.getByLabel("رقم موبايلك").fill("01000000000"); await client.getByLabel(/^رقم العملية/).fill("TEST-1");
+  await press(client, "حوّلت المبلغ");
+  await client.getByText("بنأكد الدفع").waitFor();
+  await admin.goto(`${base}/studio`);
+  await admin.getByRole("link", { name: /كافيه زحل.*دفع باقة/ }).first().click();
+  await press(admin, "الفلوس وصلت");
+  await admin.locator(".title .tag", { hasText: "مشترك" }).waitFor();
+
+  // The plan reaches the client by itself, and a change comes back without the team
+  await client.getByRole("link", { name: "افتح خطتك" }).click();
+  await client.locator(".tag", { hasText: "مستني رأيك" }).waitFor();
+  await client.goto(`${base}/app`); await shot(client, "05-client-home"); await phone(client, "/app", "05-client-home-phone");
+  await client.goto(`${base}/app/chat`);
+  await client.getByLabel("رسالتك").fill("عدل الخطة وركز على الفطار"); await press(client, "ابعت");
+  await client.locator(".them:not(.typing)").nth(1).waitFor(); await shot(client, "06-chat"); await phone(client, "/app/chat");
+  await admin.getByRole("link", { name: "الخطة", exact: true }).click();
+  await admin.getByRole("heading", { name: "النسخة 2" }).waitFor();
+  await client.goto(`${base}/app/plan`); await shot(client, "07-plan");
   await press(client, "اعتمد الخطة");
   await client.locator(".tag", { hasText: "معتمد" }).waitFor();
 
-  await admin.getByRole("link", { name: "المحتوى", exact: true }).click();
-  await press(admin, "ابعت 12 قطعة للعميل");
-  await admin.locator(".items .tag", { hasText: "مستني العميل" }).first().waitFor();
-
   await client.goto(`${base}/app/content`);
+  await client.locator(".items > details").nth(11).waitFor();
   const second = client.locator(".items > details").nth(1);
   await second.locator("summary").first().click();
   await second.getByText("محتاج تعديل", { exact: true }).click();
   await second.getByLabel("إيه اللي تحب يتغير؟").fill("خليها أقصر");
   await press(second.locator(".answer details"), "ابعت");
-  await client.locator(".items .tag", { hasText: "بنعدّل" }).waitFor();
-  await client.locator(".items > details").first().locator("summary").first().click();
-  await shot(client, "07-content"); await phone(client, "/app/content");
+  await client.locator(".items", { hasText: "تعديل تجريبي: خليها أقصر" }).waitFor();
+  await phone(client, "/app/content");
   await press(client, "اعتمد الكل");
-  await client.locator(".items .tag", { hasText: "معتمد" }).first().waitFor();
+  await client.locator(".items .tag", { hasText: "معتمد" }).nth(11).waitFor();
 
   await admin.goto(`${base}/studio`); await admin.getByRole("link", { name: /جلسة تصوير مطلوبة/ }).first().waitFor(); await shot(admin, "08-studio");
   await phone(admin, "/studio"); await admin.goto(`${base}/studio`);
-  await admin.getByRole("link", { name: /كافيه زحل.*طلب تعديل في قطعة واحدة/ }).first().click();
-  const piece = admin.locator(".items > details", { hasText: "خليها أقصر" });
-  await piece.locator("summary").first().click();
-  await piece.getByText("خلي الذكاء الاصطناعي يعدلها").click();
-  await press(piece, "عدّل");
-  await admin.locator(".items", { hasText: "تعديل تجريبي" }).waitFor();
-  await shot(admin, "09-studio-content");
-
+  await admin.getByRole("link", { name: /جلسة تصوير مطلوبة/ }).first().click();
   await admin.getByRole("link", { name: "التصوير", exact: true }).click();
   await admin.getByLabel("الميعاد، بتوقيت القاهرة").fill(`${new Date().getUTCFullYear() + 1}-03-01T11:00`);
   await press(admin, "اقترح الميعاد على العميل");

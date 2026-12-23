@@ -64,6 +64,8 @@ export function StrategyView({ data: s }: { data: Strategy }) {
         <dl>{s.pillars.map((p, i) => <div key={i}><dt>{p.name}</dt><dd>{p.purpose}<br />زي: {p.examples}</dd></div>)}</dl></section>
       <section><h2>القنوات</h2>
         <dl>{s.channels.map((c, i) => <div key={i}><dt dir="ltr">{c.platform}</dt><dd>{c.role}</dd></div>)}</dl></section>
+      {s.shoots.length > 0 && <section><h2>جلسات التصوير</h2>
+        <dl>{s.shoots.map((x, i) => <div key={i}><dt>الشهر {x.month}: {x.sessions === 0 ? "من غير تصوير" : x.sessions === 1 ? "جلسة واحدة" : x.sessions === 2 ? "جلستين" : `${x.sessions} جلسات`}</dt><dd>{x.reason}</dd></div>)}</dl></section>}
       <section><h2>الإعلانات الممولة</h2><p>{s.ads}</p></section>
       {s.assumptions.length > 0 && <section className="notice"><h2>محتاجين نتأكد من</h2><ul>{s.assumptions.map((a, i) => <li key={i}>{a}</li>)}</ul></section>}
     </article>
