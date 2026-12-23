@@ -53,8 +53,12 @@ try {
 
   await client.goto(`${base}/`); await shot(client, "01-landing"); await phone(client, "/", "02-landing-phone");
   await client.goto(`${base}/app/interview`);
-  const answers = ["كافيه زحل", "كافيه ومحمصة بن", "قهوة مختصة وفطار", "من 80 لـ 200 جنيه", "المعادي، القاهرة", "شباب من 22 لـ 35 بيشتغلوا من برا البيت", "نملى الصبح في وسط الأسبوع",
-    "بنحمص البن عندنا كل يوم", "كافيهات الحي", "صفحة إنستجرام من غير خطة", "هادي وخفيف الدم", "المكان متاح الصبح", "10 آلاف جنيه", "من غير تصوير زباين"];
+  const answers = ["كافيه زحل", "كافيه ومحمصة بن", "من 2019، وعندنا محمصة", "فرع واحد في المعادي، وبنوصل للقاهرة",
+    "قهوة مختصة وفطار وبن بالكيلو", "الفلات وايت، وأعلى ربح البن بالكيلو", "من 80 لـ 200 جنيه", "250 جنيه", "نبدل أي طلب ما عجبش صاحبه",
+    "شباب من 22 لـ 35 بيشتغلوا من برا البيت", "الصبح وأيام الامتحانات، والصيف أضعف", "بيسألوا على السعر والزحمة", "بنحمص البن عندنا كل يوم",
+    "الفرع وواتساب، والفرع أكتر", "400 طلب في الشهر", "60 زائر في اليوم، و7 من 10 بيشتروا", "كاش وفيزا، والتوصيل في نفس اليوم", "الباريستا بيرد بعد ساعة تقريبا",
+    "كافيه أ وكافيه ب", "هم أقرب للمترو وإحنا قهوتنا أحسن", "إنستجرام 3 آلاف متابع", "بوستات من غير خطة", "لا", "هادي وخفيف الدم", "المكان متاح الصبح",
+    "نملى الصبح في وسط الأسبوع", "10 آلاف جنيه", "600 طلب", "منيو صيفي", "من غير تصوير زباين"];
   for (const [i, a] of answers.entries()) {
     await client.getByLabel("رسالتك").fill(a);
     await press(client, "ابعت");
@@ -92,6 +96,12 @@ try {
   await admin.getByRole("link", { name: "الخطة", exact: true }).click();
   await admin.getByRole("heading", { name: "النسخة 2" }).waitFor();
   await client.goto(`${base}/app/plan`); await shot(client, "07-plan");
+  assert.ok(await client.locator(".slide").count() > 25, "the plan is a full deck");
+  if (process.env.SHOTS) {
+    for (const [i, slide] of (await client.locator(".slide").all()).entries()) await slide.screenshot({ path: `${process.env.SHOTS}/deck-${String(i + 1).padStart(2, "0")}.png` });
+    await client.pdf({ path: `${process.env.SHOTS}/deck.pdf`, preferCSSPageSize: true, printBackground: true });
+  }
+  await phone(client, "/app/plan"); if (process.env.SHOTS) { await client.setViewportSize({ width: 375, height: 780 }); await client.locator(".deck").screenshot({ path: `${process.env.SHOTS}/deck-phone.png`, scale: "css" }); await client.setViewportSize({ width: 1280, height: 860 }); }
   await press(client, "اعتمد الخطة");
   await client.locator(".tag", { hasText: "معتمد" }).waitFor();
 

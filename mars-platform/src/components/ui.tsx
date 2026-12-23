@@ -2,14 +2,15 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { isDemo } from "@/lib/ai";
 import { showDate } from "@/lib/dates";
-import type { Strategy } from "@/lib/schemas";
-import type { Item, Job } from "@/lib/types";
+import { isPlan, type ShortPlan } from "@/lib/schemas";
+import type { Item, Job, Project, StrategyRow } from "@/lib/types";
 import { SignOut } from "./auth-forms";
+import { Deck } from "./deck";
 import { KeepFresh } from "./forms";
 import { Nav } from "./nav";
 
 export function Brand() {
-  return <Link href="/" className="brand"><b>Mars</b><span>Business Solutions</span></Link>;
+  return <Link href="/" className="brand"><img src="/mars-light.png" alt="Mars Business Solutions" width={564} height={146} /></Link>;
 }
 export async function Shell({ links, children }: { links: [string, string][]; children: ReactNode }) {
   return (
@@ -41,12 +42,16 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 }
 export function Working({ jobs, kind, label }: { jobs: Job[]; kind: Job["kind"]; label: string }) {
   const job = jobs.find((j) => j.kind === kind);
-  if (job?.status === "running") return <div className="working" role="status"><KeepFresh /><i aria-hidden /><p><b>{label}</b><br />ممكن ياخد كام دقيقة. تقدر تقفل الصفحة وترجع.</p></div>;
+  if (job?.status === "running") return <div className="working" role="status"><KeepFresh /><i aria-hidden /><p><b>{label}</b>{job.step && <><br />{job.step}...</>}<br />ممكن ياخد كام دقيقة. تقدر تقفل الصفحة وترجع.</p></div>;
   if (job?.status === "failed") return <p className="notice error">{job.error}</p>;
   return null;
 }
 
-export function StrategyView({ data: s }: { data: Strategy }) {
+export function StrategyView({ row, project: p }: { row: StrategyRow; project: Project }) {
+  const s = row.data;
+  return isPlan(s) ? <Deck plan={s} name={p.brief.business_name || "البراند"} start={p.starts_on ?? s.start} /> : <ShortPlanView data={s} />;
+}
+function ShortPlanView({ data: s }: { data: ShortPlan }) {
   return (
     <article className="plan">
       <p className="lead">{s.summary}</p>

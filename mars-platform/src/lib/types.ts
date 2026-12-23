@@ -30,5 +30,5 @@ export type Payment = {
 };
 export type Job = {
   id: string; project_id: string; kind: "interview" | "support" | "strategy" | "content" | "rewrite"; lock_key: string;
-  params: { instructions?: string; month?: number; itemId?: string; auto?: boolean }; status: "running" | "done" | "failed"; error: string;
+  params: { instructions?: string; month?: number; itemId?: string; auto?: boolean }; status: "running" | "done" | "failed"; error: string; step: string;
 };

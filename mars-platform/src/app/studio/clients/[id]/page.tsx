@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BriefFields } from "@/components/brief-fields";
 import { ActionForm } from "@/components/forms";
 import { Empty, ItemBody, ItemHead, StrategyView, Tag, Working } from "@/components/ui";
 import { one, rows } from "@/lib/db";
 import { showDateTime } from "@/lib/dates";
-import { BRIEF_FIELDS, FORMATS, PLATFORMS } from "@/lib/schemas";
+import { FORMATS, PLATFORMS } from "@/lib/schemas";
 import { requireAdmin } from "@/lib/session";
 import type { Channel, Item, Job, Project, Resource, Shoot } from "@/lib/types";
 import { money, pieces } from "@/lib/count";
@@ -48,9 +49,11 @@ async function Overview({ p }: { p: Project }) {
         <h2>ملف النشاط</h2>
         <p className="sub">{p.brief_completed_at ? "العميل اعتمده." : missing.length ? `ناقص: ${missing.map((f) => f.label).join("، ")}.` : "الأساسيات كاملة، والعميل لسه ما اعتمدش."}</p>
         <ActionForm action={act.saveBrief} submit="احفظ الملف" className="stack"><Id p={p} />
-          {BRIEF_FIELDS.map((f) => <label key={f.key}>{f.label}<textarea name={f.key} rows={2} defaultValue={p.brief[f.key] ?? ""} maxLength={3000} /></label>)}
+          <BriefFields brief={p.brief} />
           {!p.brief_completed_at && <label className="check"><input type="checkbox" name="complete" /> اعتمد الملف بدل العميل</label>}
         </ActionForm>
+        {p.brief_completed_at && <><p className="hint">{missing.length ? `فيه ${missing.length} من الأسئلة الأساسية العميل لسه ما جاوبش عليها.` : "كل الأسئلة الأساسية متجاوبة."} لو فتحت الملف، العميل يكمل الأسئلة ويعتمده، والخطة تتكتب من جديد لوحدها.</p>
+          <ActionForm action={act.reopenBrief} submit="افتح الأسئلة للعميل تاني" tone="quiet" ask="تفتح ملف النشاط للعميل؟ الخطة الحالية هتفضل ظاهرة لحد ما يعتمده."><Id p={p} /></ActionForm></>}
       </section>
       <section>
         {payment && <div className="notice"><h2>دفعة مستنية تأكيد</h2>
@@ -83,16 +86,27 @@ async function Overview({ p }: { p: Project }) {
 }
 
 const PLAN_LABELS: Record<string, string> = {
-  summary: "الملخص", positioning: "مكانه في السوق", tone: "أسلوب الكلام", objectives: "الأهداف", goal: "الهدف", metric: "المقياس", audiences: "الجمهور", segment: "الشريحة",
-  shoots: "التصوير", reason: "السبب", need: "محتاج إيه", message: "الرسالة", pillars: "محاور المحتوى", name: "الاسم", purpose: "الغرض", examples: "أمثلة", channels: "القنوات", role: "دورها",
-  month_1: "الشهر 1", month_2: "الشهر 2", month_3: "الشهر 3", theme: "العنوان", focus: "التركيز", campaign: "الحملة", ads: "الإعلانات الممولة", assumptions: "محتاج تأكيد",
+  headline: "العنوان", summary: "الملخص", stats: "حقائق", value: "القيمة", label: "الوصف", decision: "القرار الاستراتيجي", avoid: "مش هننافس على", own: "هنمتلك", market: "السوق", numbers: "أرقام", source: "المصدر", truths: "حقائق السوق", fact: "الحقيقة", meaning: "معناها",
+  seasons: "المواسم", rows: "صف", date: "التاريخ", occasion: "المناسبة", opportunity: "الفرصة", diagnosis: "التشخيص", have: "الموجود", missing: "الناقص", competitors: "المنافسين", followers: "المتابعين", heritage: "من إمتى", branches: "الفروع", website: "الموقع", prices: "الأسعار", service: "خدمة مميزة", engagement: "التفاعل", note: "ملاحظة",
+  map: "خريطة التموضع", x_low: "المحور الأفقي: أقل", x_high: "المحور الأفقي: أعلى", y_low: "المحور الرأسي: أقل", y_high: "المحور الرأسي: أعلى", points: "نقطة", x: "أفقي (0 لـ 100)", y: "رأسي (0 لـ 100)", white_space: "المساحة الفاضية", rivals: "المنافسين بالتفصيل", cards: "كارت", strengths: "نقط القوة", gaps: "الثغرات", answer: "الرد", gap: "الثغرة", use: "الاستخدام",
+  errc: "المحيط الأزرق", eliminate: "نلغي", reduce: "نقلّل", raise: "نزوّد", create: "نخلق", swot: "SWOT", weaknesses: "نقط الضعف", opportunities: "الفرص", threats: "التهديدات", tows: "من التحليل للخطوة", so: "قوة × فرصة", wo: "ضعف × فرصة", st: "قوة × تهديد", wt: "ضعف × تهديد", science: "الأساس العلمي", framework: "الإطار", sources: "المصادر", title: "العنوان", url: "اللينك",
+  positioning: "التموضع", word: "الكلمة", statement: "الجملة", promise: "الوعد", proofs: "أسباب التصديق", tone: "أسلوب الكلام", personas: "الشخصيات", name: "الاسم", age: "السن", job: "الشغل", goal: "الهدف", pain: "الألم", channel: "القناة", message: "الرسالة", idea: "الفكرة", slogan: "السلوجان", line: "الشرح", chapters: "فصل", text: "النص",
+  phases: "المراحل", from_week: "من أسبوع", to_week: "لأسبوع", focus: "التركيز", goals: "الأهداف", metric: "المقياس", target: "المستهدف", sales: "المبيعات المتوقعة", scenarios: "سيناريو", orders: "طلبات الأونلاين", order_value: "متوسط الطلب", visits: "زيارات الفرع", visit_rate: "نسبة الشراء من الزوار %", visit_value: "متوسط شراء الزائر", basis: "بنينا الرقم على", months: "شهر", online: "نصيب الأونلاين %",
+  investment: "الاستثمار", ads: "الإعلانات", amount: "المبلغ", one_time: "تكلفة مرة واحدة", item: "البند", cost: "التكلفة", included: "داخل", excluded: "مش داخل", assumptions: "محتاج تأكيد", groups: "مجموعة", items: "بند", topic: "البند", detail: "التفاصيل", content: "المحتوى", mix: "النوع", count: "العدد", rule: "قاعدة الإنتاج", pillars: "محاور المحتوى", percent: "النسبة %", purpose: "الغرض", examples: "أمثلة", channels: "القنوات", role: "دورها", reels: "أفكار الريلز", hook: "الهوك",
+  weeks: "الأسابيع", split: "توزيع المنصات", platform: "المنصة", stages: "مرحلة", audience: "الجمهور", creative: "الإعلان", funnel: "توزيع الشهر", see: "See %", think: "Think %", do: "Do %", influencers: "المؤثرين", type: "مين", task: "المهمة", offer: "العرض", whatsapp: "رسايل الواتساب", day: "اليوم", measurement: "القياس", risks: "المخاطر", risk: "الخطر", next_steps: "الخطوات الجاية", shoots: "التصوير", sessions: "عدد الجلسات", reason: "السبب",
+  objectives: "الأهداف", audiences: "الجمهور", segment: "الشريحة", need: "محتاج إيه", month_1: "الشهر 1", month_2: "الشهر 2", month_3: "الشهر 3", theme: "العنوان", campaign: "الحملة",
 };
+// Set by the site, or tied to a fixed list: shown in the deck but not typed over.
+const FIXED_KEYS = new Set(["start", "currency", "fee", "demo", "kind", "month", "week", "stage", "format"]);
 function PlanFields({ value, path = "", label = "" }: { value: unknown; path?: string; label?: string }) {
-  if (typeof value === "number") return null;
-  if (typeof value === "string") return path.endsWith(".platform") ? <p dir="ltr"><b>{value}</b></p> : <label>{label}<textarea name={path} rows={2} defaultValue={value} /></label>;
-  const entries = Array.isArray(value) ? value.map((v, i) => [String(i), v, `${label} ${i + 1}`] as const) : Object.entries(value as object).map(([k, v]) => [k, v, PLAN_LABELS[k] ?? k] as const);
+  if (typeof value === "number") return <label>{label}<input name={path} type="number" min={0} step={1} required defaultValue={value} /></label>;
+  if (typeof value === "string") return /^channels\.\d+\.platform$/.test(path) ? <p dir="ltr"><b>{value}</b></p> : <label>{label}<textarea name={path} rows={2} defaultValue={value} /></label>;
+  const entries = Array.isArray(value) ? value.map((v, i) => [String(i), v, `${label} ${i + 1}`] as const)
+    : Object.entries(value as object).filter(([k]) => !FIXED_KEYS.has(k)).map(([k, v]) => [k, v, PLAN_LABELS[k] ?? k] as const);
   const inner = entries.map(([k, v, l]) => <PlanFields key={k} value={v} path={path ? `${path}.${k}` : k} label={l} />);
-  return label ? <fieldset><legend>{label}</legend>{inner}</fieldset> : <>{inner}</>;
+  if (!label) return inner;
+  // The top sections fold, because a full plan has hundreds of fields.
+  return path.includes(".") ? <fieldset><legend>{label}</legend>{inner}</fieldset> : <details><summary>{label}</summary><div className="stack">{inner}</div></details>;
 }
 
 async function Plan({ p, jobs }: { p: Project; jobs: Job[] }) {
@@ -109,7 +123,7 @@ async function Plan({ p, jobs }: { p: Project; jobs: Job[] }) {
         <div className="title"><h2>النسخة {s.version}</h2><Tag status={s.status} /></div>
         {s.client_note && <p className="notice"><b>العميل طلب:</b> {s.client_note}</p>}
         {open && !busy && <div className="toolbar"><ActionForm action={act.sendPlan} submit="ابعتها للعميل"><Id p={p} id={s.id} /></ActionForm></div>}
-        <StrategyView data={s.data} />
+        <StrategyView row={s} project={p} />
         {!busy && s.status !== "approved" && <details><summary>خلي الذكاء الاصطناعي يعدلها</summary>
           <ActionForm action={act.generatePlan} submit="اكتب نسخة جديدة" className="stack"><Id p={p} /><label>التعديلات المطلوبة<textarea name="instructions" rows={4} required defaultValue={s.client_note} /></label></ActionForm></details>}
         {open && !busy && <details><summary>عدّلها بإيدك</summary><ActionForm key={s.id} action={act.savePlan} submit="احفظ التعديل" className="stack"><Id p={p} id={s.id} /><PlanFields value={s.data} /></ActionForm></details>}

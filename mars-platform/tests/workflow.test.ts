@@ -9,7 +9,8 @@ process.env.AI_PROVIDER = "demo";
 const { pool, one, rows, run } = await import("../src/lib/db");
 const flow = await import("../src/lib/workflow");
 const { cairoTime } = await import("../src/lib/dates");
-const { BRIEF_FIELDS } = await import("../src/lib/schemas");
+const { BRIEF_FIELDS, Plan, isPlan } = await import("../src/lib/schemas");
+const math = await import("../src/lib/plan");
 
 const rejects = (p: Promise<unknown>, text: RegExp) => assert.rejects(p, (e: Error) => e instanceof flow.RuleError && text.test(e.message));
 const soon = () => new Date(Date.now() + 86_400_000);
@@ -144,7 +145,7 @@ test("a job that died is shown as failed and can be started again", async () => 
   await flow.saveBrief(id, full); await flow.completeBrief(id);
   await flow.saveSubscription(id, plan);
   await rejects(flow.startStrategy(id), /شغال/);
-  await run("update jobs set created_at = now() - interval '20 minutes' where project_id = $1", [id]);
+  await run("update jobs set beat_at = now() - interval '5 minutes' where project_id = $1", [id]);
   assert.equal((await flow.latestJobs(id))[0]!.status, "failed");
   await flow.runJob(await flow.startStrategy(id));
   assert.equal((await flow.latestJobs(id))[0]!.status, "done");
@@ -235,4 +236,52 @@ test("account manager: answers, starts a change, and hands over to people", asyn
   await flow.sendSupport(id, "عايز حد من الفريق يكلمني");
   assert.equal((await rows("select 1 from team_requests where project_id = $1", [id])).length, 1);
   assert.equal((await flow.getMessages(id)).length, 0, "the two chats stay apart");
+});
+
+// ---------- The plan document ----------
+
+test("the plan has every section of the deck, and what was paid is counted for the 90 days", async () => {
+  const { id, payment } = await paid();
+  await flow.runJob((await flow.confirmPayment(payment.id, id))!);
+  const plan = Plan.parse((await flow.latestStrategy(id))!.data);
+  assert.deepEqual([plan.fee, plan.currency, plan.weeks.length, plan.phases.length], [100, "EGP", 14, 4]);
+  assert.ok(plan.weeks.every((w) => math.phaseOf(plan, w.week) >= 0), "every week belongs to a phase");
+  assert.equal(math.investment(plan).total, math.investment(plan).ads + 100);
+  const bars = math.monthlySales(plan), sales = math.salesOf(math.expected(plan)!);
+  assert.ok(Math.abs(bars.reduce((n, b) => n + b.online + b.branches, 0) - sales.total) <= 3);
+});
+
+test("totals are worked out by the site, and percentages always make 100", async () => {
+  assert.deepEqual(math.salesOf({ name: "", orders: 90, order_value: 2000, visits: 180, visit_rate: 25, visit_value: 1000, basis: "" }), { online: 180000, buyers: 45, branches: 45000, total: 225000 });
+  assert.deepEqual(math.toHundred([1, 1, 1]), [34, 33, 33]);
+  assert.deepEqual(math.toHundred([50, 30, 40]).reduce((a, b) => a + b, 0), 100);
+  assert.deepEqual(math.toHundred([0, 0]), [0, 0]);
+  const { s, id } = await withPlan();
+  assert.ok(isPlan(s.data));
+  await flow.saveStrategy(s.id, id, { ...s.data, pillars: s.data.pillars.map((p) => ({ ...p, percent: 40 })) });
+  const saved = (await flow.latestStrategy(id))!.data;
+  assert.equal(saved.pillars.reduce((n, p) => n + ("percent" in p ? p.percent : 0), 0), 100);
+});
+
+test("the calendar knows the seasons and the thirteen weeks", () => {
+  assert.equal(math.weekRange("2027-01-01", 0), "25 ديسمبر – 31 ديسمبر");
+  assert.equal(math.weekRange("2027-01-01", 13), "26 مارس – 31 مارس");
+  const names = math.occasions("2027-01-01", 90).map((o) => `${o.date} ${o.name}`);
+  assert.ok(names.includes("2027-02-08 بداية رمضان (فلكيا)"), names.join());
+  assert.ok(names.includes("2027-03-21 عيد الأم"));
+  assert.deepEqual(math.occasions("2027-11-20", 10).map((o) => o.date), ["2027-11-26"]);
+});
+
+test("reopening the questions lets the client answer more, then writes a new plan", async () => {
+  const { id, payment } = await paid();
+  await flow.runJob((await flow.confirmPayment(payment.id, id))!);
+  const first = (await flow.latestStrategy(id))!;
+  await flow.reopenBrief(id);
+  await rejects(flow.reopenBrief(id), /مفتوح/);
+  await rejects(flow.answerStrategy(first.id, id, true, ""), /ملف نشاطك/);
+  await flow.runJob((await flow.completeBrief(id))!);
+  const second = (await flow.latestStrategy(id))!;
+  assert.deepEqual([second.version, second.status], [2, "client_review"]);
+  await flow.answerStrategy(second.id, id, true, "");
+  await rejects(flow.reopenBrief(id), /معتمدة/);
 });

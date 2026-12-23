@@ -1,19 +1,21 @@
-import { ai, AIError, type Usage } from "./ai";
-import { contentPrompt, interviewSystem, rewritePrompt, strategyPrompt, supportSystem } from "./ai/prompts";
+import { ai, AIError, isDemo, type Result, type Usage } from "./ai";
+import { analysisPrompt, contentPrompt, directionPrompt, executionPrompt, interviewSystem, researchPrompt, rewritePrompt, supportSystem, type PlanInput } from "./ai/prompts";
 import { one, rows, run, transaction } from "./db";
 import { addDays, showDateTime, today } from "./dates";
-import { BRIEF_FIELDS, ContentFields, Strategy, type Brief } from "./schemas";
+import { essentials, firstDay, settle } from "./plan";
+import { Analysis, BRIEF_FIELDS, ContentFields, Direction, Execution, isPlan, Plan, ShortPlan, type Brief, type Strategy } from "./schemas";
 import type { Item, Job, Message, Package, Payment, Project, Resource, Settings, Shoot, StrategyRow } from "./types";
 
 /** A rule the person ran into. The message is shown to them. */
 export class RuleError extends Error {}
 
-const MAX_CLIENT_MESSAGES = 60;
-const MAX_LEAD_MESSAGES_PER_DAY = 300; // across everyone who hasn't subscribed yet
+const MAX_CLIENT_MESSAGES = 100;
+const MAX_LEAD_MESSAGES_PER_DAY = 600; // across everyone who hasn't subscribed yet
 const MAX_SUPPORT_MESSAGES_PER_DAY = 40;
 // After this many automatic rewrites of the same thing, a person takes over.
 const MAX_AUTO_CHANGES = 3;
-const JOB_TIMEOUT = "15 minutes";
+// A running job reports every 20 seconds. Silence this long means its server stopped.
+const JOB_TIMEOUT = "3 minutes";
 
 // ---------- Reading ----------
 
@@ -42,8 +44,8 @@ export const missingFields = (brief: Brief) => BRIEF_FIELDS.filter((f) => f.requ
 
 /** Latest job for each piece of work, with a job that died half way shown as failed. */
 export const latestJobs = (projectId: string) => rows<Job>(
-  `select distinct on (lock_key) id, project_id, kind, lock_key, params,
-     case when status = 'running' and created_at < now() - interval '${JOB_TIMEOUT}' then 'failed' else status end as status,
+  `select distinct on (lock_key) id, project_id, kind, lock_key, params, step,
+     case when status = 'running' and beat_at < now() - interval '${JOB_TIMEOUT}' then 'failed' else status end as status,
      case when status = 'running' then 'الشغل وقف قبل ما يخلص. جرب تاني.' else error end as error
    from jobs where project_id = $1 and kind not in ('interview', 'support') order by lock_key, created_at desc`, [projectId]);
 
@@ -56,7 +58,7 @@ async function resourceText(projectId: string): Promise<string> {
 
 async function startJob(projectId: string, kind: Job["kind"], lockKey: string = kind, params: Job["params"] = {}): Promise<string> {
   await run(`update jobs set status = 'failed', error = 'الشغل وقف قبل ما يخلص. جرب تاني.', finished_at = now()
-    where project_id = $1 and lock_key = $2 and status = 'running' and created_at < now() - interval '${JOB_TIMEOUT}'`, [projectId, lockKey]);
+    where project_id = $1 and lock_key = $2 and status = 'running' and beat_at < now() - interval '${JOB_TIMEOUT}'`, [projectId, lockKey]);
   const job = await one<{ id: string }>(
     `insert into jobs (project_id, kind, lock_key, params) values ($1, $2, $3, $4)
      on conflict (project_id, lock_key) where status = 'running' do nothing returning id`, [projectId, kind, lockKey, params]);
@@ -77,7 +79,10 @@ export async function runJob(id: string): Promise<void> {
   if (!job) return;
   // Hosts that sleep when nobody visits would cut long writing short; our own visits keep this one up.
   const site = process.env.BETTER_AUTH_URL;
-  const awake = site?.startsWith("https://") ? setInterval(() => void fetch(`${site}/login`).catch(() => {}), 20_000) : undefined;
+  const awake = setInterval(() => {
+    void run("update jobs set beat_at = now() where id = $1", [id]).catch(() => {});
+    if (site?.startsWith("https://")) void fetch(`${site}/login`).catch(() => {});
+  }, 20_000);
   try {
     if (job.kind === "strategy") await writeStrategy(job);
     else if (job.kind === "content") await writeContent(job);
@@ -114,7 +119,7 @@ export async function sendMessage(projectId: string, content: string): Promise<{
     const { playbook } = await getSettings();
     // A conversation has to open with the client; the greeting on screen is not stored.
     const { value, usage } = await (await ai()).interview(interviewSystem(playbook, p.brief), [...history, { role: "user", content }], p.brief);
-    const update = Object.fromEntries(Object.entries(value.brief).filter(([, v]) => v?.trim()));
+    const update = Object.fromEntries(value.brief.filter((x) => x.value.trim()).map((x) => [x.key, x.value.trim().slice(0, 3000)]));
     const brief = await transaction(async (tx) => {
       await run("insert into messages (project_id, role, content) values ($1, 'user', $2), ($1, 'assistant', $3)", [projectId, content, value.reply], tx);
       return (await one<{ brief: Brief }>("update projects set brief = brief || $2 where id = $1 returning brief", [projectId, update], tx))!.brief;
@@ -140,7 +145,14 @@ export async function completeBrief(projectId: string): Promise<string | undefin
   const missing = missingFields(p.brief);
   if (missing.length) throw new RuleError(`لسه ناقص: ${missing.map((f) => f.label).join("، ")}.`);
   const closed = await run("update projects set brief_completed_at = now() where id = $1 and brief_completed_at is null", [projectId]);
-  if (closed && p.status === "active") return startStrategy(projectId, "", true);
+  if (closed && p.status === "active" && (await latestStrategy(projectId))?.status !== "approved") return startStrategy(projectId, "", true);
+}
+
+/** Lets a client go back to the questions, for example when new ones were added. Approving the file again writes a new plan. */
+export async function reopenBrief(projectId: string) {
+  if ((await latestStrategy(projectId))?.status === "approved") throw new RuleError("الخطة معتمدة خلاص، فالملف مقفول.");
+  if ((await latestJobs(projectId)).some((j) => j.kind === "strategy" && j.status === "running")) throw new RuleError("الخطة بتتكتب دلوقتي. استنى لما تخلص.");
+  if (!await run("update projects set brief_completed_at = null where id = $1 and brief_completed_at is not null", [projectId])) throw new RuleError("الملف مفتوح للعميل خلاص.");
 }
 
 /** The account manager's chat, open once the brief is approved. May return a job for a change the client asked for. */
@@ -160,7 +172,7 @@ export async function sendSupport(projectId: string, content: string): Promise<{
     const seen = items.filter((i) => i.status !== "draft");
     const context = {
       today: today(), brief: p.brief, subscription: payment ? "الدفع بيتراجع" : p.status, package: p.package_name,
-      plan: strategy && strategy.status !== "draft" ? { status: strategy.status, ...strategy.data } : "لسه بتتجهز",
+      plan: strategy && strategy.status !== "draft" ? { status: strategy.status, ...essentials(strategy.data) } : "لسه بتتجهز",
       content: seen.map((i, n) => ({ number: n + 1, status: i.status, date: i.scheduled_on, platform: i.platform, format: i.format, title: i.title, caption: i.caption })),
       shoots: shoots.map((s) => ({ status: s.status, when: showDateTime(s.starts_at), location: s.location })), accounts: channels,
     };
@@ -241,13 +253,31 @@ export async function startStrategy(projectId: string, instructions = "", bySyst
   if ((await latestStrategy(projectId))?.status === "approved") throw new RuleError("الخطة معتمدة خلاص.");
   return startJob(projectId, "strategy", "strategy", { instructions, auto: bySystem && await onAutopilot() });
 }
+/** What the client paid for the 90 days, as far as the site knows. */
+async function paidFor(projectId: string): Promise<{ currency: string; fee: number | null }> {
+  const pay = await one<Payment>("select * from payments where project_id = $1 and status = 'confirmed' order by created_at desc limit 1", [projectId]);
+  return { currency: pay?.currency ?? "EGP", fee: pay ? pay.amount * (pay.period === "month" ? 3 : 1) : null };
+}
 async function writeStrategy(job: Job) {
   const p = await mustProject(job.project_id);
-  const before = await latestStrategy(p.id);
-  const { playbook } = await getSettings();
-  const { value, usage } = await (await ai()).strategy(
-    strategyPrompt(p, playbook, await resourceText(p.id), before?.data, before && job.params.instructions), p);
-  await recordUsage(p.id, "strategy", usage);
+  const before = (await latestStrategy(p.id))?.data;
+  const [{ playbook }, writer, demo, paid, resources] = await Promise.all([getSettings(), ai(), isDemo(), paidFor(p.id), resourceText(p.id)]);
+  const step = async <T>(name: string, work: Promise<Result<T>>): Promise<T> => {
+    await run("update jobs set step = $2 where id = $1", [job.id, name]);
+    const { value, usage } = await work;
+    await recordUsage(p.id, "strategy", usage);
+    return value;
+  };
+  // A revision starts from the version the client saw, unless that one was only sample text.
+  const previous = job.params.instructions && before && isPlan(before) && (demo || !before.demo) ? before : undefined;
+  const input: PlanInput = { project: p, playbook, resources, start: firstDay(p.starts_on), ...paid, research: "", previous, instructions: job.params.instructions };
+  if (!previous) input.research = await step("بنبحث عن السوق والمنافسين", writer.research(researchPrompt(p)));
+  const analysis = await step("بنكتب: إحنا فين؟", writer.analysis(analysisPrompt(input, Analysis.shape), p, input.start));
+  const direction = await step("بنكتب: رايحين فين؟", writer.direction(directionPrompt(input, analysis, Direction.shape), p));
+  const execution = await step("بنكتب: هنوصل إزاي؟", writer.execution(executionPrompt(input, analysis, direction, Execution.shape), p));
+  // Only links that really came from the search are shown as sources.
+  const known = previous ? previous.sources.map((x) => x.url).join(" ") : input.research;
+  const value = settle({ ...analysis, ...direction, ...execution, sources: analysis.sources.filter((x) => /^https?:\/\//.test(x.url) && known.includes(x.url)), start: input.start, ...paid, demo });
   // The client may have approved the version on their screen while this one was being written.
   const added = await run(`insert into strategies (project_id, version, data, status)
     select $1::uuid, coalesce(max(version), 0) + 1, $2::jsonb, $3 from strategies where project_id = $1::uuid having not coalesce(bool_or(status = 'approved'), false)`,
@@ -255,9 +285,10 @@ async function writeStrategy(job: Job) {
   if (!added) throw new RuleError("العميل اعتمد الخطة الحالية، فالنسخة الجديدة ما اتحفظتش.");
 }
 export async function saveStrategy(id: string, projectId: string, data: unknown) {
-  const parsed = Strategy.safeParse(data);
+  const parsed = (isPlan(data as Strategy) ? Plan : ShortPlan).safeParse(data);
   if (!parsed.success) throw new RuleError("فيه خانة مش مظبوطة في الخطة.");
-  if (!await run("update strategies set data = $3 where id = $1 and project_id = $2 and status in ('draft', 'changes_requested')", [id, projectId, parsed.data]))
+  const value = isPlan(parsed.data) ? settle(parsed.data) : parsed.data;
+  if (!await run("update strategies set data = $3 where id = $1 and project_id = $2 and status in ('draft', 'changes_requested')", [id, projectId, value]))
     throw new RuleError("الخطة عند العميل أو معتمدة، فمش هتتعدل دلوقتي.");
 }
 const newest = "version = (select max(version) from strategies where project_id = $2)";
@@ -268,6 +299,7 @@ export async function sendStrategy(id: string, projectId: string) {
 /** Client's answer on the plan. Approval starts the first month's content. */
 export async function answerStrategy(id: string, projectId: string, approve: boolean, note: string): Promise<string | undefined> {
   if (!approve && !note.trim()) throw new RuleError("اكتب التعديل اللي محتاجه.");
+  if (!(await mustProject(projectId)).brief_completed_at) throw new RuleError("ملف نشاطك مفتوح للتعديل. اعتمده الأول، والخطة هتتكتب عليه من جديد.");
   if (!await run(`update strategies set status = $3, client_note = $4 where id = $1 and project_id = $2 and status = 'client_review' and ${newest}`,
     [id, projectId, approve ? "approved" : "changes_requested", approve ? "" : note.trim()])) throw new RuleError("الخطة دي اتغيرت. حدّث الصفحة.");
   if ((await mustProject(projectId)).status !== "active") return;
@@ -297,9 +329,11 @@ async function writeContent(job: Job) {
   const { value, usage } = await (await ai()).content(contentPrompt(p, playbook, await resourceText(p.id), strategy, month, sessions, earlier), p, strategy, sessions);
   await recordUsage(p.id, "content", usage);
   if (!value.items.length) throw new AIError("المحتوى رجع فاضي. جرب تاني.");
+  // The plan's own dates hold unless the client took too long to approve it.
+  const firstPost = isPlan(strategy) && strategy.start >= addDays(today(), 3) ? strategy.start : addDays(today(), 7);
   await transaction(async (tx) => {
     const start = (await one<{ starts_on: string }>("update projects set starts_on = coalesce(starts_on, $2) where id = $1 returning starts_on",
-      [p.id, addDays(today(), 7)], tx))!.starts_on;
+      [p.id, firstPost], tx))!.starts_on;
     for (const { day, ...i } of value.items.slice(0, p.posts_per_month)) {
       const offset = (month - 1) * 30 + Math.min(30, Math.max(1, day)) - 1;
       await run(`insert into content_items (project_id, month, scheduled_on, platform, format, pillar, title, hook, script, caption, hashtags, design_brief, needs_shoot, shot_list, status)

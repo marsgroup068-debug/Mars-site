@@ -1,4 +1,4 @@
-import type { Brief, ContentFields, ContentMonth, InterviewTurn, Strategy, SupportTurn } from "../schemas";
+import type { Analysis, Brief, ContentFields, ContentMonth, Direction, Execution, InterviewTurn, Strategy, SupportTurn } from "../schemas";
 import { one } from "../db";
 import { decrypt } from "../secret";
 import type { Message, Project } from "../types";
@@ -12,7 +12,11 @@ export type Prompt = { system: string; user: string };
 export type Provider = {
   interview(system: string, history: Pick<Message, "role" | "content">[], brief: Brief): Promise<Result<InterviewTurn>>;
   support(system: string, history: Pick<Message, "role" | "content">[]): Promise<Result<SupportTurn>>;
-  strategy(prompt: Prompt, project: Project): Promise<Result<Strategy>>;
+  /** What the web says about the market and competitors, as notes with links. Empty when nothing could be found. */
+  research(prompt: Prompt): Promise<Result<string>>;
+  analysis(prompt: Prompt, project: Project, start: string): Promise<Result<Analysis>>;
+  direction(prompt: Prompt, project: Project): Promise<Result<Direction>>;
+  execution(prompt: Prompt, project: Project): Promise<Result<Execution>>;
   content(prompt: Prompt, project: Project, strategy: Strategy, sessions: number): Promise<Result<ContentMonth>>;
   rewrite(prompt: Prompt, item: ContentFields, instructions: string): Promise<Result<ContentFields>>;
 };

@@ -33,6 +33,10 @@ export async function saveBrief(_: ActionState, form: FormData) {
     if (form.get("complete")) return flow.completeBrief(id);
   });
 }
+export async function reopenBrief(_: ActionState, form: FormData) {
+  await requireAdmin();
+  return perform(() => flow.reopenBrief(project(form)), "الأسئلة اتفتحت للعميل.");
+}
 export async function generatePlan(_: ActionState, form: FormData) {
   await requireAdmin();
   return perform(() => flow.startStrategy(project(form), field(form, "instructions")), "بدأنا.");
@@ -42,10 +46,11 @@ export async function savePlan(_: ActionState, form: FormData) {
   return perform(async () => {
     const id = project(form), current = await flow.latestStrategy(id);
     if (!current || current.id !== uuid(form)) throw new flow.RuleError("فيه نسخة أحدث من الخطة. حدّث الصفحة.");
-    // Only text that already exists in the plan can be replaced, addressed as "pillars.0.name".
+    // Only values that already exist in the plan can be replaced, addressed as "pillars.0.name".
     const edit = (value: unknown, path: string): unknown => {
       if (typeof value === "string") return form.has(path) ? field(form, path) : value;
-      if (typeof value === "number") return value;
+      if (typeof value === "number") return /^\d{1,9}$/.test(field(form, path)) ? Number(field(form, path)) : value;
+      if (value === null || typeof value !== "object") return value;
       if (Array.isArray(value)) return value.map((v, i) => edit(v, `${path}.${i}`));
       return Object.fromEntries(Object.entries(value as object).map(([k, v]) => [k, edit(v, path ? `${path}.${k}` : k)]));
     };

@@ -12,6 +12,10 @@ export function addDays(date: string, days: number): string {
 export function showDate(date: string): string {
   return new Intl.DateTimeFormat("ar-EG-u-nu-latn", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 }
+/** "5 مارس" */
+export function showDay(date: string): string {
+  return new Intl.DateTimeFormat("ar-EG-u-nu-latn", { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+}
 export function showDateTime(date: Date): string {
   return new Intl.DateTimeFormat("ar-EG-u-nu-latn", { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", timeZone: ZONE }).format(date);
 }

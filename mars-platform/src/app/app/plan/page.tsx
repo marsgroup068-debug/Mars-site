@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Answer } from "@/components/answer";
 import { Empty, StrategyView, Tag, Working } from "@/components/ui";
 import { requireClient } from "@/lib/session";
@@ -18,8 +19,10 @@ export default async function Page() {
       <div className="title"><h1>خطة 90 يوم</h1><Tag status={s.status} client /></div>
       {s.status === "changes_requested" && <p className="notice"><b>ملاحظتك:</b> {s.client_note}</p>}
       {s.status === "changes_requested" && <Working jobs={jobs} kind="strategy" label="بنعدل خطتك" />}
-      <StrategyView data={s.data} />
-      {s.status === "client_review" && <Answer action={answerPlan} id={s.id} yes="اعتمد الخطة" no="محتاجة تعديل" ask="إيه اللي تحب يتغير؟" />}
+      <StrategyView row={s} project={p} />
+      {!p.brief_completed_at && <p className="notice">فتحنا ملف نشاطك عشان تكمل أسئلة جديدة. لما تعتمده، الخطة هتتكتب من جديد عليه. <Link href="/app/interview">كمل الأسئلة</Link></p>}
+      {s.status === "client_review" && <Working jobs={jobs} kind="strategy" label="بنكتب نسخة جديدة من خطتك" />}
+      {s.status === "client_review" && !busy && p.brief_completed_at && <Answer action={answerPlan} id={s.id} yes="اعتمد الخطة" no="محتاجة تعديل" ask="إيه اللي تحب يتغير؟" />}
     </>
   );
 }
