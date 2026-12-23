@@ -133,10 +133,14 @@ try {
   await admin.getByLabel(/أسئلتك للعميل/).fill("أول شهر تعريف وثقة.");
   await press(admin, "احفظ");
   await admin.getByText("اتحفظ.").waitFor();
+  await admin.getByLabel("المفتاح", { exact: true }).fill("sk-ant-not-a-real-key");
+  await press(admin, "وصّل المفتاح");
+  await admin.getByText("مفتاح الذكاء الاصطناعي مش صحيح.").waitFor();
+  await phone(admin, "/studio/settings");
   await admin.goto(`${base}/studio/library`);
   await admin.getByLabel("الاسم").fill("قالب أسئلة"); await admin.getByLabel(/^اللينك/).fill("canva.com/x");
   await press(admin, "ضيف");
-  await admin.getByRole("link", { name: "قالب أسئلة" }).waitFor();
+  await admin.getByRole("link", { name: "قالب أسئلة" }).first().waitFor();
 
   // A locked-out client gets a temporary password that works, and the old session stops.
   await admin.goto(`${base}/studio`); await admin.locator(".clients a").first().click();

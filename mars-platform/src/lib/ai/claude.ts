@@ -4,16 +4,31 @@ import type { z } from "zod";
 import { ContentFields, ContentMonth, InterviewTurn, Strategy } from "../schemas";
 import { AIError, type Prompt, type Provider, type Result } from "./index";
 
-let client: Anthropic | undefined;
+const model = () => process.env.AI_MODEL || "claude-opus-5-6";
+
+function explain(e: unknown): AIError {
+  console.error("AI request failed:", e instanceof Anthropic.APIError ? `${e.status} ${e.message}` : e);
+  if (e instanceof Anthropic.AuthenticationError) return new AIError("مفتاح الذكاء الاصطناعي مش صحيح.");
+  if (e instanceof Anthropic.APIError && /credit balance|billing/i.test(e.message)) return new AIError("رصيد حساب Claude Console خلص. اشحنه وجرب تاني.");
+  if (e instanceof Anthropic.PermissionDeniedError || e instanceof Anthropic.NotFoundError) return new AIError("المفتاح ده ملوش صلاحية على الموديل المستخدم.");
+  if (e instanceof Anthropic.RateLimitError) return new AIError("فيه ضغط على الذكاء الاصطناعي دلوقتي، أو وصلت لحد الصرف. جرب بعد شوية.");
+  if (e instanceof Anthropic.APIConnectionError) return new AIError("مقدرناش نوصل للذكاء الاصطناعي. جرب تاني.");
+  return new AIError("حصلت مشكلة في الذكاء الاصطناعي. جرب تاني.");
+}
+
+/** Free check that a key works before it is saved. */
+export async function checkKey(apiKey: string): Promise<void> {
+  try { await new Anthropic({ apiKey, authToken: null }).models.retrieve(model()); } catch (e) { throw explain(e); }
+}
 
 async function ask<S extends z.ZodType>(
-  schema: S, effort: "low" | "medium" | "high", system: string, messages: Anthropic.Beta.BetaMessageParam[],
+  apiKey: string | undefined, schema: S, effort: "low" | "medium" | "high", system: string, messages: Anthropic.Beta.BetaMessageParam[],
 ): Promise<Result<z.infer<S>>> {
-  if (!process.env.ANTHROPIC_API_KEY) throw new AIError("مفتاح الذكاء الاصطناعي لسه متضافش في إعدادات السيرفر.");
-  client ??= new Anthropic();
+  if (!apiKey) throw new AIError("مفتاح الذكاء الاصطناعي لسه متضافش في إعدادات السيرفر.");
+  const client = new Anthropic({ apiKey, authToken: null });
   try {
     const message = await client.beta.messages.stream({
-      model: process.env.AI_MODEL || "claude-opus-5-6",
+      model: model(),
       max_tokens: 64000,
       // If a safety classifier declines a request by mistake, the API retries it on another model.
       betas: ["server-side-fallback-2026-07-01"],
@@ -37,18 +52,14 @@ async function ask<S extends z.ZodType>(
     };
   } catch (e) {
     if (e instanceof AIError) throw e;
-    console.error("AI request failed:", e);
-    if (e instanceof Anthropic.AuthenticationError) throw new AIError("مفتاح الذكاء الاصطناعي مش صحيح.");
-    if (e instanceof Anthropic.RateLimitError) throw new AIError("فيه ضغط على الذكاء الاصطناعي دلوقتي. جرب بعد دقيقة.");
-    if (e instanceof Anthropic.APIConnectionError) throw new AIError("مقدرناش نوصل للذكاء الاصطناعي. جرب تاني.");
-    throw new AIError("حصلت مشكلة في الذكاء الاصطناعي. جرب تاني.");
+    throw explain(e);
   }
 }
 const single = (p: Prompt): [string, Anthropic.Beta.BetaMessageParam[]] => [p.system, [{ role: "user", content: p.user }]];
 
-export const claude: Provider = {
-  interview: (system, history) => ask(InterviewTurn, "low", system, history.map(({ role, content }) => ({ role, content }))),
-  strategy: (prompt) => ask(Strategy, "high", ...single(prompt)),
-  content: (prompt) => ask(ContentMonth, "medium", ...single(prompt)),
-  rewrite: (prompt) => ask(ContentFields, "medium", ...single(prompt)),
-};
+export const claude = (key: string | undefined): Provider => ({
+  interview: (system, history) => ask(key, InterviewTurn, "low", system, history.map(({ role, content }) => ({ role, content }))),
+  strategy: (prompt) => ask(key, Strategy, "high", ...single(prompt)),
+  content: (prompt) => ask(key, ContentMonth, "medium", ...single(prompt)),
+  rewrite: (prompt) => ask(key, ContentFields, "medium", ...single(prompt)),
+});

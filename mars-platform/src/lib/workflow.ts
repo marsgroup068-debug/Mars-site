@@ -9,7 +9,7 @@ import type { Item, Job, Message, Project, Resource, Settings, StrategyRow } fro
 export class RuleError extends Error {}
 
 const MAX_CLIENT_MESSAGES = 60;
-const MAX_LEAD_MESSAGES_PER_DAY = 1000; // across everyone who hasn't subscribed yet
+const MAX_LEAD_MESSAGES_PER_DAY = 300; // across everyone who hasn't subscribed yet
 const JOB_TIMEOUT = "15 minutes";
 
 // ---------- Reading ----------
@@ -70,6 +70,9 @@ async function recordUsage(projectId: string, kind: string, usage?: Usage) {
 export async function runJob(id: string): Promise<void> {
   const job = await one<Job>("select * from jobs where id = $1 and status = 'running'", [id]);
   if (!job) return;
+  // Hosts that sleep when nobody visits would cut long writing short; our own visits keep this one up.
+  const site = process.env.BETTER_AUTH_URL;
+  const awake = site?.startsWith("https://") ? setInterval(() => void fetch(`${site}/login`).catch(() => {}), 20_000) : undefined;
   try {
     if (job.kind === "strategy") await writeStrategy(job);
     else if (job.kind === "content") await writeContent(job);
@@ -79,6 +82,8 @@ export async function runJob(id: string): Promise<void> {
     const known = e instanceof AIError || e instanceof RuleError;
     if (!known) console.error("job failed", id, e);
     await finishJob(id, known ? e.message : "حصل خطأ غير متوقع. جرب تاني.");
+  } finally {
+    clearInterval(awake);
   }
 }
 
@@ -103,7 +108,7 @@ export async function sendMessage(projectId: string, content: string): Promise<{
     }
     const { playbook } = await getSettings();
     // A conversation has to open with the client; the greeting on screen is not stored.
-    const { value, usage } = await ai().interview(interviewSystem(playbook, p.brief), [...history, { role: "user", content }], p.brief);
+    const { value, usage } = await (await ai()).interview(interviewSystem(playbook, p.brief), [...history, { role: "user", content }], p.brief);
     const update = Object.fromEntries(Object.entries(value.brief).filter(([, v]) => v?.trim()));
     const brief = await transaction(async (tx) => {
       await run("insert into messages (project_id, role, content) values ($1, 'user', $2), ($1, 'assistant', $3)", [projectId, content, value.reply], tx);
@@ -164,7 +169,7 @@ async function writeStrategy(job: Job) {
   const p = await mustProject(job.project_id);
   const before = await latestStrategy(p.id);
   const { playbook } = await getSettings();
-  const { value, usage } = await ai().strategy(
+  const { value, usage } = await (await ai()).strategy(
     strategyPrompt(p, playbook, await resourceText(p.id), before?.data, before && job.params.instructions), p);
   await recordUsage(p.id, "strategy", usage);
   // The client may have approved the version on their screen while this one was being written.
@@ -208,7 +213,7 @@ async function writeContent(job: Job) {
   const strategy = (await latestStrategy(p.id))!.data;
   const { playbook } = await getSettings();
   const earlier = (await getItems(p.id)).map((i) => i.title);
-  const { value, usage } = await ai().content(contentPrompt(p, playbook, await resourceText(p.id), strategy, month, earlier), p, strategy);
+  const { value, usage } = await (await ai()).content(contentPrompt(p, playbook, await resourceText(p.id), strategy, month, earlier), p, strategy);
   await recordUsage(p.id, "content", usage);
   if (!value.items.length) throw new AIError("المحتوى رجع فاضي. جرب تاني.");
   await transaction(async (tx) => {
@@ -250,7 +255,7 @@ async function rewriteItem(job: Job) {
   if (!item || !strategy) throw new RuleError("القطعة مش موجودة.");
   const fields = ContentFields.parse(item);
   const { playbook } = await getSettings();
-  const { value, usage } = await ai().rewrite(rewritePrompt(p, playbook, strategy.data, fields, instructions!), fields, instructions!);
+  const { value, usage } = await (await ai()).rewrite(rewritePrompt(p, playbook, strategy.data, fields, instructions!), fields, instructions!);
   await recordUsage(p.id, "rewrite", usage);
   if (!await updateItem(item.id, p.id, value)) throw new RuleError("القطعة اتبعتت للعميل، فالتعديل ما اتحفظش.");
 }

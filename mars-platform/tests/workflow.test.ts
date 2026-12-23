@@ -151,3 +151,13 @@ test("Cairo times are read with the right offset in winter and summer", () => {
   assert.equal(cairoTime("2027-07-15T14:00")!.toISOString(), "2027-07-15T11:00:00.000Z");
   assert.equal(cairoTime("bad"), null);
 });
+
+test("a saved key is unreadable in storage and useless if tampered with", async () => {
+  process.env.BETTER_AUTH_SECRET ??= "test-secret";
+  const { encrypt, decrypt } = await import("../src/lib/secret");
+  const stored = encrypt("sk-ant-example");
+  assert.ok(!stored.includes("sk-ant") && !Buffer.from(stored, "base64").toString().includes("sk-ant"));
+  assert.equal(decrypt(stored), "sk-ant-example");
+  const b = Buffer.from(stored, "base64"); b[b.length - 1]! ^= 1;
+  assert.equal(decrypt(b.toString("base64")), null);
+});

@@ -1,10 +1,12 @@
 "use server";
 import { randomInt } from "node:crypto";
 import { field, lines, link, perform, uuid, type ActionState } from "@/lib/actions";
+import { checkKey } from "@/lib/ai/claude";
 import { auth } from "@/lib/auth";
 import { cairoTime } from "@/lib/dates";
 import { run, transaction } from "@/lib/db";
 import { BRIEF_FIELDS, type ContentFields } from "@/lib/schemas";
+import { encrypt } from "@/lib/secret";
 import { requireAdmin } from "@/lib/session";
 import type { Project } from "@/lib/types";
 import * as flow from "@/lib/workflow";
@@ -139,4 +141,17 @@ export async function resetPassword(_: ActionState, form: FormData): Promise<Act
       throw new flow.RuleError("مفيش حساب عميل هنا.");
     await run(`delete from session where "userId" = ${owner}`, values, tx);
   }), `كلمة المرور المؤقتة: ${password} (ابعتها للعميل وقوله يغيرها من الإعدادات)`);
+}
+export async function saveAiKey(_: ActionState, form: FormData) {
+  await requireAdmin();
+  return perform(async () => {
+    const key = field(form, "ai_key", 300);
+    if (!/^sk-ant-[\w-]+$/.test(key)) throw new flow.RuleError("المفتاح بيبدأ بـ sk-ant-. انسخه كامل.");
+    await checkKey(key);
+    await run("update settings set ai_key = $1", [encrypt(key)]);
+  }, "المفتاح شغال واتحفظ.");
+}
+export async function removeAiKey() {
+  await requireAdmin();
+  return perform(async () => { await run("update settings set ai_key = ''"); }, "المفتاح اتمسح.");
 }

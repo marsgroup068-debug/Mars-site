@@ -11,11 +11,11 @@ import { Nav } from "./nav";
 export function Brand() {
   return <Link href="/" className="brand"><b>Mars</b><span>Business Solutions</span></Link>;
 }
-export function Shell({ links, children }: { links: [string, string][]; children: ReactNode }) {
+export async function Shell({ links, children }: { links: [string, string][]; children: ReactNode }) {
   return (
     <>
       <header className="top"><Brand /><Nav links={links} /><SignOut /></header>
-      {isDemo() && <p className="demo">وضع تجريبي: ردود الذكاء الاصطناعي هنا نصوص ثابتة للتجربة، مش ردود حقيقية.</p>}
+      {(await isDemo()) && <p className="demo">وضع تجريبي: ردود الذكاء الاصطناعي هنا نصوص ثابتة للتجربة، مش ردود حقيقية.</p>}
       <main className="page">{children}</main>
     </>
   );

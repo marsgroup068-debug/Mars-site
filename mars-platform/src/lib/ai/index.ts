@@ -1,4 +1,6 @@
 import type { Brief, ContentFields, ContentMonth, InterviewTurn, Strategy } from "../schemas";
+import { one } from "../db";
+import { decrypt } from "../secret";
 import type { Message, Project } from "../types";
 import { claude } from "./claude";
 import { demo } from "./demo";
@@ -17,5 +19,14 @@ export type Provider = {
 /** An AI failure whose message is safe to show to people. */
 export class AIError extends Error {}
 
-export const isDemo = () => process.env.AI_PROVIDER === "demo";
-export const ai = (): Provider => (isDemo() ? demo : claude);
+const savedKey = async () => (await one<{ ai_key: string }>("select ai_key from settings"))!.ai_key;
+/** Real AI runs as soon as a key is saved in the studio, whatever AI_PROVIDER says. */
+export const isDemo = async () => process.env.AI_PROVIDER === "demo" && !(await savedKey());
+export const hasSavedKey = async () => !!(await savedKey());
+export async function ai(): Promise<Provider> {
+  const saved = await savedKey();
+  if (!saved) return process.env.AI_PROVIDER === "demo" ? demo : claude(process.env.ANTHROPIC_API_KEY);
+  const key = decrypt(saved);
+  if (!key) throw new AIError("مفتاح الذكاء الاصطناعي المحفوظ مبقاش يتقري. فريق مارس محتاج يحطه تاني.");
+  return claude(key);
+}

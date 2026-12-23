@@ -22,7 +22,7 @@ npm run migrate
 npm run dev
 ```
 
-`AI_PROVIDER=demo` بيشغل الرحلة بنصوص ثابتة من غير مفتاح. للذكاء الاصطناعي الحقيقي: `AI_PROVIDER=claude` و `ANTHROPIC_API_KEY`
+`AI_PROVIDER=demo` بيشغل الرحلة بنصوص ثابتة من غير مفتاح. للذكاء الاصطناعي الحقيقي: حط المفتاح من الاستوديو في صفحة "طريقة الشغل"، أو `AI_PROVIDER=claude` و `ANTHROPIC_API_KEY`
 (من [Claude Console](https://platform.claude.com)). الموديل الافتراضي محتاج إعداد احتفاظ بالبيانات 30 يوم في حساب Anthropic.
 
 أول أدمن: اعمل حساب عادي من الموقع، وبعدها `npm run make-admin -- you@example.com`.
