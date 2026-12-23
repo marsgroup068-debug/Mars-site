@@ -1,0 +1,309 @@
+import { ai, AIError, type Usage } from "./ai";
+import { contentPrompt, interviewSystem, rewritePrompt, strategyPrompt } from "./ai/prompts";
+import { one, rows, run, transaction } from "./db";
+import { addDays, today } from "./dates";
+import { BRIEF_FIELDS, ContentFields, Strategy, type Brief } from "./schemas";
+import type { Item, Job, Message, Project, Resource, Settings, StrategyRow } from "./types";
+
+/** A rule the person ran into. The message is shown to them. */
+export class RuleError extends Error {}
+
+const MAX_CLIENT_MESSAGES = 60;
+const MAX_LEAD_MESSAGES_PER_DAY = 1000; // across everyone who hasn't subscribed yet
+const JOB_TIMEOUT = "15 minutes";
+
+// ---------- Reading ----------
+
+export async function getProject(id: string): Promise<Project | undefined> {
+  return /^[0-9a-f-]{36}$/.test(id) ? one<Project>("select * from projects where id = $1", [id]) : undefined;
+}
+async function mustProject(id: string): Promise<Project> {
+  const p = await getProject(id);
+  if (!p) throw new RuleError("المشروع مش موجود.");
+  return p;
+}
+export async function projectFor(userId: string): Promise<Project> {
+  await run("insert into projects (owner_id) values ($1) on conflict (owner_id) do nothing", [userId]);
+  return (await one<Project>("select * from projects where owner_id = $1", [userId]))!;
+}
+export const getSettings = async () => (await one<Settings>("select playbook, meta_business_id from settings"))!;
+export const getMessages = (projectId: string) =>
+  rows<Message>("select id, role, content from messages where project_id = $1 order by id", [projectId]);
+export const latestStrategy = (projectId: string) =>
+  one<StrategyRow>("select * from strategies where project_id = $1 order by version desc limit 1", [projectId]);
+export const getItems = (projectId: string) =>
+  rows<Item>("select * from content_items where project_id = $1 order by scheduled_on, created_at, id", [projectId]);
+export const missingFields = (brief: Brief) => BRIEF_FIELDS.filter((f) => f.required && !brief[f.key]?.trim());
+
+/** Latest job for each piece of work, with a job that died half way shown as failed. */
+export const latestJobs = (projectId: string) => rows<Job>(
+  `select distinct on (lock_key) id, project_id, kind, lock_key, params,
+     case when status = 'running' and created_at < now() - interval '${JOB_TIMEOUT}' then 'failed' else status end as status,
+     case when status = 'running' then 'الشغل وقف قبل ما يخلص. جرب تاني.' else error end as error
+   from jobs where project_id = $1 and kind <> 'interview' order by lock_key, created_at desc`, [projectId]);
+
+async function resourceText(projectId: string): Promise<string> {
+  const list = await rows<Resource>("select * from resources where project_id is null or project_id = $1 order by created_at", [projectId]);
+  return list.map((r) => `- ${r.kind === "design" ? "قالب تصميم" : "مورد مونتاج"}: ${r.title}${r.notes ? ` (${r.notes})` : ""}`).join("\n");
+}
+
+// ---------- Jobs ----------
+
+async function startJob(projectId: string, kind: Job["kind"], lockKey: string = kind, params: Job["params"] = {}): Promise<string> {
+  await run(`update jobs set status = 'failed', error = 'الشغل وقف قبل ما يخلص. جرب تاني.', finished_at = now()
+    where project_id = $1 and lock_key = $2 and status = 'running' and created_at < now() - interval '${JOB_TIMEOUT}'`, [projectId, lockKey]);
+  const job = await one<{ id: string }>(
+    `insert into jobs (project_id, kind, lock_key, params) values ($1, $2, $3, $4)
+     on conflict (project_id, lock_key) where status = 'running' do nothing returning id`, [projectId, kind, lockKey, params]);
+  if (!job) throw new RuleError("الشغل ده شغال دلوقتي. استنى لما يخلص.");
+  return job.id;
+}
+const finishJob = (id: string, error = "") =>
+  run("update jobs set status = $2, error = $3, finished_at = now() where id = $1", [id, error ? "failed" : "done", error]);
+
+async function recordUsage(projectId: string, kind: string, usage?: Usage) {
+  if (usage) await run("insert into ai_usage (project_id, kind, model, input_tokens, output_tokens) values ($1, $2, $3, $4, $5)",
+    [projectId, kind, usage.model, usage.input, usage.output]);
+}
+
+/** Does the work of a started job. Never throws: the outcome is stored on the job. */
+export async function runJob(id: string): Promise<void> {
+  const job = await one<Job>("select * from jobs where id = $1 and status = 'running'", [id]);
+  if (!job) return;
+  try {
+    if (job.kind === "strategy") await writeStrategy(job);
+    else if (job.kind === "content") await writeContent(job);
+    else if (job.kind === "rewrite") await rewriteItem(job);
+    await finishJob(id);
+  } catch (e) {
+    const known = e instanceof AIError || e instanceof RuleError;
+    if (!known) console.error("job failed", id, e);
+    await finishJob(id, known ? e.message : "حصل خطأ غير متوقع. جرب تاني.");
+  }
+}
+
+// ---------- Interview and brief ----------
+
+export async function sendMessage(projectId: string, content: string): Promise<{ reply: string; brief: Brief }> {
+  content = content.trim();
+  if (!content) throw new RuleError("اكتب رسالتك الأول.");
+  if (content.length > 4000) throw new RuleError("الرسالة طويلة. قسمها على رسالتين.");
+  const job = await startJob(projectId, "interview");
+  try {
+    // Read under the lock, so a message sent right after another one sees its answer.
+    const p = await mustProject(projectId);
+    if (p.brief_completed_at) throw new RuleError("الملف اتعتمد خلاص. لو فيه تعديل كلم فريق مارس.");
+    const history = await getMessages(projectId);
+    if (history.filter((m) => m.role === "user").length >= MAX_CLIENT_MESSAGES)
+      throw new RuleError("وصلت لآخر الجلسة. كمل الناقص في الملف بإيدك واعتمده.");
+    if (p.status === "lead") {
+      const used = (await one<{ n: number }>(`select count(*)::int as n from messages m join projects p on p.id = m.project_id
+        where m.role = 'user' and p.status = 'lead' and m.created_at > now() - interval '1 day'`))!.n;
+      if (used >= MAX_LEAD_MESSAGES_PER_DAY) throw new RuleError("فيه ضغط كبير النهارده. جرب بكرة أو كلم فريق مارس.");
+    }
+    const { playbook } = await getSettings();
+    // A conversation has to open with the client; the greeting on screen is not stored.
+    const { value, usage } = await ai().interview(interviewSystem(playbook, p.brief), [...history, { role: "user", content }], p.brief);
+    const update = Object.fromEntries(Object.entries(value.brief).filter(([, v]) => v?.trim()));
+    const brief = await transaction(async (tx) => {
+      await run("insert into messages (project_id, role, content) values ($1, 'user', $2), ($1, 'assistant', $3)", [projectId, content, value.reply], tx);
+      return (await one<{ brief: Brief }>("update projects set brief = brief || $2 where id = $1 returning brief", [projectId, update], tx))!.brief;
+    });
+    await recordUsage(projectId, "interview", usage);
+    await finishJob(job);
+    return { reply: value.reply, brief };
+  } catch (e) {
+    await finishJob(job, "failed");
+    throw e;
+  }
+}
+
+export async function saveBrief(projectId: string, brief: Brief) {
+  const clean = Object.fromEntries(BRIEF_FIELDS.map((f) => [f.key, (brief[f.key] ?? "").trim().slice(0, 3000)]));
+  await run("update projects set brief = $2 where id = $1", [projectId, clean]);
+}
+
+/** Closes the interview. Returns a job to run when the client is already subscribed. */
+export async function completeBrief(projectId: string): Promise<string | undefined> {
+  const p = await mustProject(projectId);
+  if (p.brief_completed_at) return;
+  const missing = missingFields(p.brief);
+  if (missing.length) throw new RuleError(`لسه ناقص: ${missing.map((f) => f.label).join("، ")}.`);
+  const closed = await run("update projects set brief_completed_at = now() where id = $1 and brief_completed_at is null", [projectId]);
+  if (closed && p.status === "active") return startStrategy(projectId);
+}
+
+// ---------- Subscription ----------
+
+export type Subscription = { status: Project["status"]; package_name: string; posts_per_month: number; shoots_per_month: number; starts_on: string | null };
+
+/** Saves the subscription. The first activation of a client with a finished brief starts the plan. */
+export async function saveSubscription(projectId: string, s: Subscription): Promise<string | undefined> {
+  const p = await mustProject(projectId);
+  if (!Number.isInteger(s.posts_per_month) || s.posts_per_month < 1 || s.posts_per_month > 60) throw new RuleError("عدد القطع لازم يكون من 1 لـ 60.");
+  if (!Number.isInteger(s.shoots_per_month) || s.shoots_per_month < 0 || s.shoots_per_month > 12) throw new RuleError("عدد جلسات التصوير لازم يكون من 0 لـ 12.");
+  await run("update projects set status = $2, package_name = $3, posts_per_month = $4, shoots_per_month = $5, starts_on = $6 where id = $1",
+    [projectId, s.status, s.package_name, s.posts_per_month, s.shoots_per_month, s.starts_on]);
+  if (s.status === "active" && p.brief_completed_at && !(await latestStrategy(projectId))
+    && !(await latestJobs(projectId)).some((j) => j.kind === "strategy")) return startStrategy(projectId);
+}
+function mustBeActive(p: Project) {
+  if (p.status !== "active") throw new RuleError("الاشتراك مش مفعل.");
+}
+
+// ---------- Strategy ----------
+
+export async function startStrategy(projectId: string, instructions = ""): Promise<string> {
+  const p = await mustProject(projectId);
+  mustBeActive(p);
+  if (!p.brief_completed_at) throw new RuleError("ملف العميل لسه ما اتعتمدش.");
+  if ((await latestStrategy(projectId))?.status === "approved") throw new RuleError("الخطة معتمدة خلاص.");
+  return startJob(projectId, "strategy", "strategy", { instructions });
+}
+async function writeStrategy(job: Job) {
+  const p = await mustProject(job.project_id);
+  const before = await latestStrategy(p.id);
+  const { playbook } = await getSettings();
+  const { value, usage } = await ai().strategy(
+    strategyPrompt(p, playbook, await resourceText(p.id), before?.data, before && job.params.instructions), p);
+  await recordUsage(p.id, "strategy", usage);
+  // The client may have approved the version on their screen while this one was being written.
+  const added = await run(`insert into strategies (project_id, version, data)
+    select $1::uuid, coalesce(max(version), 0) + 1, $2::jsonb from strategies where project_id = $1::uuid having not coalesce(bool_or(status = 'approved'), false)`,
+    [p.id, value]);
+  if (!added) throw new RuleError("العميل اعتمد الخطة الحالية، فالنسخة الجديدة ما اتحفظتش.");
+}
+export async function saveStrategy(id: string, projectId: string, data: unknown) {
+  const parsed = Strategy.safeParse(data);
+  if (!parsed.success) throw new RuleError("فيه خانة مش مظبوطة في الخطة.");
+  if (!await run("update strategies set data = $3 where id = $1 and project_id = $2 and status in ('draft', 'changes_requested')", [id, projectId, parsed.data]))
+    throw new RuleError("الخطة عند العميل أو معتمدة، فمش هتتعدل دلوقتي.");
+}
+const newest = "version = (select max(version) from strategies where project_id = $2)";
+export async function sendStrategy(id: string, projectId: string) {
+  if (!await run(`update strategies set status = 'client_review' where id = $1 and project_id = $2 and status in ('draft', 'changes_requested') and ${newest}`, [id, projectId]))
+    throw new RuleError("الخطة دي اتبعتت قبل كده.");
+}
+/** Client's answer on the plan. Approval starts the first month's content. */
+export async function answerStrategy(id: string, projectId: string, approve: boolean, note: string): Promise<string | undefined> {
+  if (!approve && !note.trim()) throw new RuleError("اكتب التعديل اللي محتاجه.");
+  if (!await run(`update strategies set status = $3, client_note = $4 where id = $1 and project_id = $2 and status = 'client_review' and ${newest}`,
+    [id, projectId, approve ? "approved" : "changes_requested", approve ? "" : note.trim()])) throw new RuleError("الخطة دي اتغيرت. حدّث الصفحة.");
+  if (approve && (await mustProject(projectId)).status === "active") return startContent(projectId, 1);
+}
+
+// ---------- Content ----------
+
+export async function startContent(projectId: string, month: number): Promise<string> {
+  if (![1, 2, 3].includes(month)) throw new RuleError("الشهر مش صحيح.");
+  mustBeActive(await mustProject(projectId));
+  if ((await latestStrategy(projectId))?.status !== "approved") throw new RuleError("لازم العميل يعتمد الخطة الأول.");
+  if (await one("select 1 from content_items where project_id = $1 and month = $2", [projectId, month])) throw new RuleError("محتوى الشهر ده موجود خلاص.");
+  return startJob(projectId, "content", "content", { month });
+}
+async function writeContent(job: Job) {
+  const p = await mustProject(job.project_id);
+  const month = job.params.month!;
+  if (await one("select 1 from content_items where project_id = $1 and month = $2", [p.id, month])) return;
+  const strategy = (await latestStrategy(p.id))!.data;
+  const { playbook } = await getSettings();
+  const earlier = (await getItems(p.id)).map((i) => i.title);
+  const { value, usage } = await ai().content(contentPrompt(p, playbook, await resourceText(p.id), strategy, month, earlier), p, strategy);
+  await recordUsage(p.id, "content", usage);
+  if (!value.items.length) throw new AIError("المحتوى رجع فاضي. جرب تاني.");
+  await transaction(async (tx) => {
+    const start = (await one<{ starts_on: string }>("update projects set starts_on = coalesce(starts_on, $2) where id = $1 returning starts_on",
+      [p.id, addDays(today(), 7)], tx))!.starts_on;
+    for (const { day, ...i } of value.items.slice(0, p.posts_per_month)) {
+      const offset = (month - 1) * 30 + Math.min(30, Math.max(1, day)) - 1;
+      await run(`insert into content_items (project_id, month, scheduled_on, platform, format, pillar, title, hook, script, caption, hashtags, design_brief, needs_shoot, shot_list)
+        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+        [p.id, month, addDays(start, offset), i.platform, i.format, i.pillar, i.title, i.hook, i.script, i.caption, i.hashtags, i.design_brief, i.needs_shoot, i.shot_list], tx);
+    }
+  });
+}
+
+const EDITABLE = "status in ('draft', 'changes_requested')";
+async function updateItem(id: string, projectId: string, fields: ContentFields, extra = "") {
+  const f = ContentFields.parse(fields);
+  return run(`update content_items set platform=$3, format=$4, pillar=$5, title=$6, hook=$7, script=$8, caption=$9, hashtags=$10, design_brief=$11, needs_shoot=$12, shot_list=$13 ${extra}
+    where id = $1 and project_id = $2 and ${EDITABLE}`,
+    [id, projectId, f.platform, f.format, f.pillar, f.title, f.hook, f.script, f.caption, f.hashtags, f.design_brief, f.needs_shoot, f.shot_list]);
+}
+export async function saveItem(id: string, projectId: string, fields: ContentFields, scheduledOn: string) {
+  if (!ContentFields.safeParse(fields).success || !/^\d{4}-\d{2}-\d{2}$/.test(scheduledOn)) throw new RuleError("فيه خانة مش مظبوطة.");
+  if (!await updateItem(id, projectId, fields)) throw new RuleError("القطعة دي عند العميل أو معتمدة، فمش هتتعدل دلوقتي.");
+  await run("update content_items set scheduled_on = $3 where id = $1 and project_id = $2", [id, projectId, scheduledOn]);
+}
+export async function startRewrite(id: string, projectId: string, instructions: string): Promise<string> {
+  if (!instructions.trim()) throw new RuleError("اكتب التعديل المطلوب.");
+  mustBeActive(await mustProject(projectId));
+  if (!await one(`select 1 from content_items where id = $1 and project_id = $2 and ${EDITABLE}`, [id, projectId]))
+    throw new RuleError("القطعة دي عند العميل أو معتمدة، فمش هتتعدل دلوقتي.");
+  return startJob(projectId, "rewrite", `rewrite:${id}`, { itemId: id, instructions: instructions.trim() });
+}
+async function rewriteItem(job: Job) {
+  const { itemId, instructions } = job.params;
+  const p = await mustProject(job.project_id);
+  const item = await one<Item>("select * from content_items where id = $1 and project_id = $2", [itemId, p.id]);
+  const strategy = await latestStrategy(p.id);
+  if (!item || !strategy) throw new RuleError("القطعة مش موجودة.");
+  const fields = ContentFields.parse(item);
+  const { playbook } = await getSettings();
+  const { value, usage } = await ai().rewrite(rewritePrompt(p, playbook, strategy.data, fields, instructions!), fields, instructions!);
+  await recordUsage(p.id, "rewrite", usage);
+  if (!await updateItem(item.id, p.id, value)) throw new RuleError("القطعة اتبعتت للعميل، فالتعديل ما اتحفظش.");
+}
+export const deleteItem = (id: string, projectId: string) =>
+  run(`delete from content_items where id = $1 and project_id = $2 and ${EDITABLE}`, [id, projectId]);
+
+/** Sends one item, or every item still with the team. */
+export async function sendItems(projectId: string, id?: string) {
+  const n = await run(`update content_items set status = 'client_review' where project_id = $1 and ($2::uuid is null or id = $2) and
+    ${id ? EDITABLE : "status = 'draft'"}`, [projectId, id ?? null]);
+  if (!n) throw new RuleError("مفيش محتوى جاهز للإرسال.");
+  return n;
+}
+export async function answerItems(projectId: string, id: string | undefined, approve: boolean, note: string) {
+  if (!approve && (!id || !note.trim())) throw new RuleError("اكتب التعديل اللي محتاجه.");
+  const n = await run(`update content_items set status = $3, client_note = $4 where project_id = $1 and ($2::uuid is null or id = $2) and status = 'client_review'`,
+    [projectId, id ?? null, approve ? "approved" : "changes_requested", approve ? "" : note.trim()]);
+  if (!n) throw new RuleError("المحتوى ده اتغير. حدّث الصفحة.");
+}
+export async function saveAsset(id: string, projectId: string, url: string) {
+  if (!await run("update content_items set asset_url = $3 where id = $1 and project_id = $2 and status = 'approved'", [id, projectId, url]))
+    throw new RuleError("الملف النهائي بيتضاف بعد ما العميل يعتمد القطعة.");
+}
+export async function markPublished(id: string, projectId: string) {
+  if (!await run("update content_items set status = 'published' where id = $1 and project_id = $2 and status = 'approved' and asset_url <> ''", [id, projectId]))
+    throw new RuleError("ضيف لينك الملف النهائي الأول.");
+}
+
+// ---------- Shoots ----------
+
+const UNPLANNED = "project_id = $1 and needs_shoot and status = 'approved' and shoot_id is null and asset_url = ''";
+export const itemsToShoot = (projectId: string) => rows<Item>(`select * from content_items where ${UNPLANNED} order by scheduled_on`, [projectId]);
+
+export async function proposeShoot(projectId: string, startsAt: Date | null, location: string, notes: string) {
+  if (!startsAt || startsAt < new Date()) throw new RuleError("اختار ميعاد جاي.");
+  if (!location.trim()) throw new RuleError("اكتب مكان التصوير.");
+  await transaction(async (tx) => {
+    const shoot = (await one<{ id: string }>("insert into shoots (project_id, starts_at, location, notes) values ($1, $2, $3, $4) returning id",
+      [projectId, startsAt, location.trim(), notes.trim()], tx))!;
+    if (!await run(`update content_items set shoot_id = $2 where ${UNPLANNED}`, [projectId, shoot.id], tx)) throw new RuleError("مفيش محتوى معتمد مستني تصوير.");
+  });
+}
+export async function moveShoot(id: string, projectId: string, startsAt: Date | null) {
+  if (!startsAt || startsAt < new Date()) throw new RuleError("اختار ميعاد جاي.");
+  if (!await run("update shoots set starts_at = $3, status = 'proposed', client_note = '' where id = $1 and project_id = $2 and status <> 'done'", [id, projectId, startsAt]))
+    throw new RuleError("الجلسة دي خلصت.");
+}
+export async function answerShoot(id: string, projectId: string, confirm: boolean, note: string) {
+  if (!confirm && !note.trim()) throw new RuleError("اكتب المواعيد اللي تناسبك.");
+  if (!await run("update shoots set status = $3, client_note = $4 where id = $1 and project_id = $2 and status = 'proposed'",
+    [id, projectId, confirm ? "confirmed" : "change_requested", confirm ? "" : note.trim()])) throw new RuleError("الجلسة دي اتغيرت. حدّث الصفحة.");
+}
+export async function finishShoot(id: string, projectId: string) {
+  if (!await run("update shoots set status = 'done' where id = $1 and project_id = $2 and status = 'confirmed'", [id, projectId]))
+    throw new RuleError("لازم العميل يأكد الميعاد الأول.");
+}

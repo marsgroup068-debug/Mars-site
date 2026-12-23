@@ -1,0 +1,54 @@
+"use server";
+import { field, link, perform, uuid, type ActionState } from "@/lib/actions";
+import { run, one } from "@/lib/db";
+import { BRIEF_FIELDS, PLATFORMS, type Brief } from "@/lib/schemas";
+import { requireClient } from "@/lib/session";
+import * as flow from "@/lib/workflow";
+import { AIError } from "@/lib/ai";
+
+export async function chat(message: string): Promise<{ error: string } | { reply: string; brief: Brief }> {
+  const { project } = await requireClient();
+  try { return await flow.sendMessage(project.id, String(message)); }
+  catch (e) {
+    if (e instanceof flow.RuleError || e instanceof AIError) return { error: e.message };
+    throw e;
+  }
+}
+export async function saveBrief(_: ActionState, form: FormData) {
+  const { project } = await requireClient();
+  return perform(async () => {
+    if (project.brief_completed_at) throw new flow.RuleError("الملف اتعتمد خلاص. لو فيه تعديل كلم فريق مارس.");
+    await flow.saveBrief(project.id, Object.fromEntries(BRIEF_FIELDS.map((f) => [f.key, field(form, f.key)])));
+    if (form.get("complete")) return flow.completeBrief(project.id);
+  }, form.get("complete") ? "الملف اتعتمد." : "اتحفظ.");
+}
+export async function answerPlan(_: ActionState, form: FormData) {
+  const { project } = await requireClient();
+  return perform(() => flow.answerStrategy(uuid(form), project.id, form.get("approve") === "yes", field(form, "note")), "وصلنا ردك.");
+}
+export async function answerContent(_: ActionState, form: FormData) {
+  const { project } = await requireClient();
+  return perform(() => flow.answerItems(project.id, form.get("id") ? uuid(form) : undefined, form.get("approve") === "yes", field(form, "note")), "وصلنا ردك.");
+}
+export async function answerShoot(_: ActionState, form: FormData) {
+  const { project } = await requireClient();
+  return perform(() => flow.answerShoot(uuid(form), project.id, form.get("approve") === "yes", field(form, "note")), "وصلنا ردك.");
+}
+export async function addChannel(_: ActionState, form: FormData) {
+  const { project } = await requireClient();
+  return perform(async () => {
+    const platform = field(form, "platform");
+    if (!(PLATFORMS as readonly string[]).includes(platform)) throw new flow.RuleError("اختار المنصة.");
+    const url = link(form);
+    if ((await one<{ n: number }>("select count(*)::int as n from channels where project_id = $1", [project.id]))!.n >= 20) throw new flow.RuleError("وصلت لأقصى عدد حسابات.");
+    await run("insert into channels (project_id, platform, url) values ($1, $2, $3)", [project.id, platform, url]);
+  }, "الحساب اتضاف.");
+}
+export async function grantChannel(_: ActionState, form: FormData) {
+  const { project } = await requireClient();
+  return perform(async () => { await run("update channels set access = 'granted' where id = $1 and project_id = $2 and access = 'none'", [uuid(form), project.id]); });
+}
+export async function removeChannel(_: ActionState, form: FormData) {
+  const { project } = await requireClient();
+  return perform(async () => { await run("delete from channels where id = $1 and project_id = $2", [uuid(form), project.id]); });
+}

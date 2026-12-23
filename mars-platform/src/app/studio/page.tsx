@@ -1,0 +1,67 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { KeepFresh } from "@/components/forms";
+import { Empty, Tag } from "@/components/ui";
+import { pieces } from "@/lib/count";
+import { rows } from "@/lib/db";
+import { requireAdmin } from "@/lib/session";
+
+export const metadata: Metadata = { title: "الاستوديو" };
+type Row = {
+  id: string; status: string; name: string; business: string | null; briefed: boolean; plan: string | null; months: number; month_end: boolean;
+  drafts: number; changes: number; to_shoot: number; to_produce: number; shoot_moves: number; shoots_due: number; grants: number; running: number; failed: number;
+};
+const n = (sql: string) => `(select count(*)::int from ${sql})`;
+
+export default async function Studio() {
+  await requireAdmin();
+  const list = await rows<Row>(`
+    select p.id, p.status, u.name, p.brief->>'business_name' as business, p.brief_completed_at is not null as briefed,
+      (select status from strategies s where s.project_id = p.id order by version desc limit 1) as plan,
+      (select coalesce(max(month), 0)::int from content_items c where c.project_id = p.id) as months,
+      not exists (select 1 from content_items c where c.project_id = p.id and c.status in ('draft', 'client_review', 'changes_requested')) as month_end,
+      ${n("content_items c where c.project_id = p.id and c.status = 'draft'")} as drafts,
+      ${n("content_items c where c.project_id = p.id and c.status = 'changes_requested'")} as changes,
+      ${n("content_items c where c.project_id = p.id and c.status = 'approved' and c.needs_shoot and c.shoot_id is null and c.asset_url = ''")} as to_shoot,
+      ${n("content_items c left join shoots h on h.id = c.shoot_id where c.project_id = p.id and c.status = 'approved' and c.asset_url = '' and (not c.needs_shoot or h.status = 'done')")} as to_produce,
+      ${n("shoots h where h.project_id = p.id and h.status = 'change_requested'")} as shoot_moves,
+      ${n("shoots h where h.project_id = p.id and h.status = 'confirmed' and h.starts_at < now()")} as shoots_due,
+      ${n("channels c where c.project_id = p.id and c.access = 'granted'")} as grants,
+      ${n("jobs j where j.project_id = p.id and j.kind <> 'interview' and j.status = 'running' and j.created_at > now() - interval '15 minutes'")} as running,
+      (select count(*)::int from (select distinct on (lock_key) status, created_at from jobs j where j.project_id = p.id and kind <> 'interview' order by lock_key, created_at desc) x
+        where x.status = 'failed' or (x.status = 'running' and x.created_at < now() - interval '15 minutes')) as failed
+    from projects p join "user" u on u.id = p.owner_id where u.role = 'client' order by p.created_at desc`);
+
+  const tasks = list.flatMap((r) => {
+    const t: [text: string, tab: string][] = [];
+    if (r.status === "lead" && r.briefed) t.push(["خلص ملف نشاطه. اتفق معاه على الباقة وفعّل الاشتراك", "overview"]);
+    if (r.status !== "active") return t.map(([text, tab]) => ({ r, text, tab }));
+    if (r.shoot_moves) t.push(["طلب ميعاد تصوير تاني", "shoots"]);
+    if (r.to_shoot) t.push([`جلسة تصوير مطلوبة لـ ${pieces(r.to_shoot)}`, "shoots"]);
+    if (r.shoots_due) t.push(["ميعاد التصوير عدّى. لو صورت، علّم الجلسة إنها خلصت", "shoots"]);
+    if (r.failed) t.push(["الذكاء الاصطناعي ما كملش شغل. محتاج إعادة", r.plan === "approved" ? "content" : "plan"]);
+    if (r.plan === "draft") t.push(["الخطة جاهزة لمراجعتك", "plan"]);
+    if (r.plan === "changes_requested") t.push(["طلب تعديل في الخطة", "plan"]);
+    if (r.changes) t.push([`طلب تعديل في ${pieces(r.changes)}`, "content"]);
+    if (r.drafts) t.push([`محتوى جاهز لمراجعتك: ${pieces(r.drafts)}`, "content"]);
+    if (r.to_produce) t.push([`جاهز للتصميم أو المونتاج: ${pieces(r.to_produce)}`, "content"]);
+    if (r.grants) t.push(["ادّى صلاحية حساب. اتأكد إنها وصلت", "overview"]);
+    if (r.plan === "approved" && r.months > 0 && r.months < 3 && r.month_end) t.push([`محتوى الشهر ${r.months} معتمد. جهز الشهر ${r.months + 1}`, "content"]);
+    return t.map(([text, tab]) => ({ r, text, tab }));
+  });
+  const title = (r: Row) => r.business || r.name;
+
+  return (
+    <>
+      {list.some((r) => r.running) && <KeepFresh />}
+      <h1>محتاج منك</h1>
+      {tasks.length ? <ul className="tasks">{tasks.map(({ r, text, tab }) => (
+        <li key={r.id + text}><Link href={`/studio/clients/${r.id}?tab=${tab}`}><b>{title(r)}</b><span>{text}</span></Link></li>))}</ul>
+        : <p className="sub">مفيش حاجة مستنياك دلوقتي.</p>}
+      <h2>كل العملاء</h2>
+      {list.length ? <ul className="clients">{list.map((r) => (
+        <li key={r.id}><Link href={`/studio/clients/${r.id}`}><b>{title(r)}</b><span>{r.name}</span><Tag status={r.status} /></Link></li>))}</ul>
+        : <Empty title="لسه مفيش عملاء"><p>أول ما عميل يعمل حساب هيظهر هنا.</p></Empty>}
+    </>
+  );
+}

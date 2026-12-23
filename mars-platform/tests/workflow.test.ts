@@ -1,0 +1,153 @@
+// Runs against an empty, migrated database given in TEST_DATABASE_URL. Never point it at real data.
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { after, beforeEach, test } from "node:test";
+
+if (!process.env.TEST_DATABASE_URL) throw new Error("Set TEST_DATABASE_URL");
+process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
+process.env.AI_PROVIDER = "demo";
+const { pool, one, rows, run } = await import("../src/lib/db");
+const flow = await import("../src/lib/workflow");
+const { cairoTime } = await import("../src/lib/dates");
+const { BRIEF_FIELDS } = await import("../src/lib/schemas");
+
+const rejects = (p: Promise<unknown>, text: RegExp) => assert.rejects(p, (e: Error) => e instanceof flow.RuleError && text.test(e.message));
+const soon = () => new Date(Date.now() + 86_400_000);
+const plan = { status: "active" as const, package_name: "تجربة", posts_per_month: 6, shoots_per_month: 1, starts_on: "2027-01-31" };
+const full = Object.fromEntries(BRIEF_FIELDS.map((f) => [f.key, `قيمة ${f.key}`]));
+
+async function client() {
+  const id = randomUUID();
+  await run(`insert into "user" (id, name, email) values ($1, 'عميل', $2)`, [id, `${id}@test.example`]);
+  return (await flow.projectFor(id)).id;
+}
+async function withPlan() {
+  const id = await client();
+  await flow.saveBrief(id, full);
+  await flow.completeBrief(id);
+  await flow.runJob((await flow.saveSubscription(id, plan))!);
+  return { id, s: (await flow.latestStrategy(id))! };
+}
+async function withContent() {
+  const { id, s } = await withPlan();
+  await flow.sendStrategy(s.id, id);
+  await flow.runJob((await flow.answerStrategy(s.id, id, true, ""))!);
+  return { id, items: await flow.getItems(id) };
+}
+beforeEach(() => run(`delete from "user" where email like '%@test.example'`));
+after(() => pool.end());
+
+test("interview fills the brief and closes only when the essentials are there", async () => {
+  const id = await client();
+  await rejects(flow.completeBrief(id), /ناقص/);
+  const r = await flow.sendMessage(id, "كافيه زحل");
+  assert.equal(r.brief.business_name, "كافيه زحل");
+  assert.equal((await flow.getMessages(id)).length, 2);
+  await flow.saveBrief(id, full);
+  assert.equal(await flow.completeBrief(id), undefined, "no plan is written before the client subscribes");
+  await rejects(flow.sendMessage(id, "كمان"), /اتعتمد/);
+});
+
+test("a message waits its turn, and a refused one leaves nothing behind", async () => {
+  const id = await client();
+  await run("insert into jobs (project_id, kind, lock_key) values ($1, 'interview', 'interview')", [id]);
+  await rejects(flow.sendMessage(id, "أ"), /شغال/);
+  assert.equal((await flow.getMessages(id)).length, 0);
+});
+
+test("nothing is generated without an active subscription", async () => {
+  const id = await client();
+  await flow.saveBrief(id, full);
+  await flow.completeBrief(id);
+  await rejects(flow.startStrategy(id), /الاشتراك/);
+  await rejects(flow.startContent(id, 1), /الاشتراك/);
+});
+
+test("saving the subscription again does not write a second plan", async () => {
+  const { id } = await withPlan();
+  assert.equal(await flow.saveSubscription(id, plan), undefined);
+  assert.equal((await rows("select 1 from strategies where project_id = $1", [id])).length, 1);
+});
+
+test("plan: draft, client review, changes, new version, approval", async () => {
+  const { id, s } = await withPlan();
+  await rejects(flow.answerStrategy(s.id, id, true, ""), /اتغيرت/); // the client can't approve a draft
+  await flow.sendStrategy(s.id, id);
+  await rejects(flow.saveStrategy(s.id, id, s.data), /عند العميل/);
+  await rejects(flow.answerStrategy(s.id, id, false, " "), /اكتب/);
+  await flow.answerStrategy(s.id, id, false, "ركزوا على الفطار");
+  await flow.runJob(await flow.startStrategy(id, "ركزوا على الفطار"));
+  const v2 = (await flow.latestStrategy(id))!;
+  assert.deepEqual([v2.version, v2.status], [2, "draft"]);
+  await rejects(flow.sendStrategy(s.id, id), /قبل كده/); // the old version is closed
+  await flow.sendStrategy(v2.id, id);
+  const job = await flow.answerStrategy(v2.id, id, true, "");
+  assert.ok(job, "approval starts the content");
+  await rejects(flow.startStrategy(id), /معتمدة/);
+});
+
+test("content: right amount, right dates, no repeats, edits only on the team's side", async () => {
+  const { id, items } = await withContent();
+  assert.equal(items.length, 6);
+  assert.equal(items[0]!.scheduled_on, "2027-01-31");
+  assert.ok(items.every((i) => i.scheduled_on <= "2027-03-01"));
+  await rejects(flow.startContent(id, 1), /موجود/);
+  const [a, b] = items as [typeof items[0], typeof items[0]];
+  await rejects(flow.answerItems(id, a!.id, true, ""), /اتغير/);
+  await flow.sendItems(id);
+  await rejects(flow.saveItem(a!.id, id, a!, "2027-02-02"), /عند العميل/);
+  await flow.answerItems(id, a!.id, false, "أقصر");
+  await flow.runJob(await flow.startRewrite(a!.id, id, "أقصر"));
+  const again = (await flow.getItems(id)).find((i) => i.id === a!.id)!;
+  assert.match(again.caption, /أقصر/);
+  await flow.sendItems(id, a!.id);
+  await flow.answerItems(id, undefined, true, "");
+  assert.ok((await flow.getItems(id)).every((i) => i.status === "approved"));
+  await rejects(flow.markPublished(b!.id, id), /لينك/);
+  await flow.saveAsset(b!.id, id, "https://drive.example.com/x");
+  await flow.markPublished(b!.id, id);
+});
+
+test("shoots: only approved filmed items, confirmed by the client before they are done", async () => {
+  const { id } = await withContent();
+  await rejects(flow.proposeShoot(id, soon(), "القاهرة", ""), /مفيش محتوى/);
+  assert.equal((await rows("select 1 from shoots where project_id = $1", [id])).length, 0, "a refused shoot leaves nothing behind");
+  await flow.sendItems(id);
+  await flow.answerItems(id, undefined, true, "");
+  await rejects(flow.proposeShoot(id, new Date(0), "القاهرة", ""), /ميعاد/);
+  await flow.proposeShoot(id, soon(), "القاهرة", "");
+  assert.equal((await flow.itemsToShoot(id)).length, 0);
+  const shoot = (await one<{ id: string }>("select id from shoots where project_id = $1", [id]))!;
+  await rejects(flow.finishShoot(shoot.id, id), /يأكد/);
+  await flow.answerShoot(shoot.id, id, false, "يوم الجمعة");
+  await flow.moveShoot(shoot.id, id, soon());
+  await flow.answerShoot(shoot.id, id, true, "");
+  await flow.finishShoot(shoot.id, id);
+});
+
+test("one client can't act on another client's work", async () => {
+  const { id, items } = await withContent();
+  await flow.sendItems(id);
+  const other = await client();
+  await assert.rejects(flow.answerItems(other, items[0]!.id, true, ""));
+  await assert.rejects(flow.answerStrategy((await flow.latestStrategy(id))!.id, other, false, "x"));
+  await assert.rejects(flow.saveAsset(items[0]!.id, other, "https://a.example"));
+  assert.ok((await flow.getItems(id)).every((i) => i.status === "client_review"));
+});
+
+test("a job that died is shown as failed and can be started again", async () => {
+  const id = await client();
+  await flow.saveBrief(id, full); await flow.completeBrief(id);
+  await flow.saveSubscription(id, plan);
+  await rejects(flow.startStrategy(id), /شغال/);
+  await run("update jobs set created_at = now() - interval '20 minutes' where project_id = $1", [id]);
+  assert.equal((await flow.latestJobs(id))[0]!.status, "failed");
+  await flow.runJob(await flow.startStrategy(id));
+  assert.equal((await flow.latestJobs(id))[0]!.status, "done");
+});
+
+test("Cairo times are read with the right offset in winter and summer", () => {
+  assert.equal(cairoTime("2027-01-15T14:00")!.toISOString(), "2027-01-15T12:00:00.000Z");
+  assert.equal(cairoTime("2027-07-15T14:00")!.toISOString(), "2027-07-15T11:00:00.000Z");
+  assert.equal(cairoTime("bad"), null);
+});

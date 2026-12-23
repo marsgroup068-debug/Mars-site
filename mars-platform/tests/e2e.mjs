@@ -1,0 +1,154 @@
+// Walks the whole journey in a browser. Needs a running server in demo mode and DATABASE_URL for the same database.
+// Usage: BASE_URL=http://localhost:3000 SHOTS=/some/folder npm run test:e2e
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
+const { chromium } = createRequire(import.meta.url)("playwright");
+
+const base = process.env.BASE_URL ?? "http://localhost:3000";
+const stamp = Date.now(), password = "correct-horse-battery";
+const emails = { admin: `admin-${stamp}@test.example`, client: `client-${stamp}@test.example` };
+const browser = await chromium.launch();
+const problems = [];
+
+async function person(name, email) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2, locale: "ar-EG" });
+  const page = await context.newPage();
+  page.setDefaultTimeout(15_000);
+  page.on("console", (m) => m.type() === "error" && !m.text().includes("404") && problems.push(`${page.url()}: ${m.text()}`));
+  page.on("pageerror", (e) => problems.push(`${page.url()}: ${e}`));
+  page.on("dialog", (d) => d.accept());
+  await page.goto(`${base}/signup`);
+  await page.getByLabel("اسمك").fill(name);
+  await page.getByLabel("الإيميل").fill(email);
+  await page.getByLabel("كلمة المرور").fill(password);
+  await page.getByRole("button", { name: "اعمل حساب" }).click();
+  await page.waitForURL("**/app/interview");
+  return page;
+}
+async function shot(page, name) {
+  if (!process.env.SHOTS) return;
+  await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
+}
+/** Every page has to fit a phone without sideways scrolling. */
+async function phone(page, path, name) {
+  await page.setViewportSize({ width: 375, height: 780 });
+  await page.goto(base + path);
+  const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  if (extra > 0) problems.push(`${path}: ${extra}px wider than a phone`);
+  if (name) await shot(page, name);
+  await page.setViewportSize({ width: 1280, height: 860 });
+}
+const press = (scope, name) => scope.getByRole("button", { name, exact: true }).first().click();
+
+try {
+  const visitor = await browser.newPage();
+  await visitor.goto(`${base}/studio`);
+  assert.match(visitor.url(), /\/login$/);
+  await visitor.close();
+
+  const [admin, client] = [await person("مدير تجربة", emails.admin), await person("عميل تجربة", emails.client)];
+  assert.equal((await client.goto(`${base}/studio`)).status(), 404, "clients can't open the studio");
+  execFileSync("node", ["scripts/make-admin.mjs", emails.admin]);
+
+  await client.goto(`${base}/`); await shot(client, "01-landing"); await phone(client, "/", "02-landing-phone");
+  await client.goto(`${base}/app/interview`);
+  const answers = ["كافيه زحل", "كافيه ومحمصة بن", "قهوة مختصة وفطار", "من 80 لـ 200 جنيه", "المعادي، القاهرة", "شباب من 22 لـ 35 بيشتغلوا من برا البيت", "نملى الصبح في وسط الأسبوع",
+    "بنحمص البن عندنا كل يوم", "كافيهات الحي", "صفحة إنستجرام من غير خطة", "هادي وخفيف الدم", "المكان متاح الصبح", "10 آلاف جنيه", "من غير تصوير زباين"];
+  for (const [i, a] of answers.entries()) {
+    await client.getByLabel("رسالتك").fill(a);
+    await press(client, "ابعت");
+    await client.locator(".them:not(.typing)").nth(i + 1).waitFor();
+    if (i === 6) { await shot(client, "03-interview"); }
+  }
+  await press(client, "اعتمد الملف");
+  await client.getByRole("heading", { name: "ملف نشاطك", level: 1 }).waitFor();
+
+  await admin.goto(`${base}/studio`);
+  await admin.getByRole("link", { name: /كافيه زحل.*خلص ملف نشاطه/ }).click();
+  await admin.getByLabel("الحالة").selectOption("active");
+  await admin.getByLabel("اسم الباقة").fill("باقة التجربة");
+  await press(admin, "احفظ الاشتراك");
+  await admin.getByRole("link", { name: "الخطة", exact: true }).click();
+  await admin.getByRole("heading", { name: "النسخة 1" }).waitFor();
+  await client.goto(`${base}/app/plan`);
+  await client.getByText("الخطة لسه بتتجهز").waitFor(); // drafts stay with the team
+  await admin.getByText("عدّلها بإيدك").click();
+  await admin.getByLabel("الملخص").fill("خطة معدلة بإيد الفريق.");
+  await press(admin, "احفظ التعديل");
+  await admin.locator(".lead", { hasText: "خطة معدلة بإيد الفريق." }).waitFor();
+  await press(admin, "ابعتها للعميل");
+  await admin.locator(".tag", { hasText: "مستني العميل" }).waitFor();
+
+  await client.goto(`${base}/app`); await shot(client, "04-client-home"); await phone(client, "/app", "05-client-home-phone");
+  await client.goto(`${base}/app/plan`); await shot(client, "06-plan");
+  await press(client, "اعتمد الخطة");
+  await client.locator(".tag", { hasText: "معتمد" }).waitFor();
+
+  await admin.getByRole("link", { name: "المحتوى", exact: true }).click();
+  await press(admin, "ابعت 12 قطعة للعميل");
+  await admin.locator(".items .tag", { hasText: "مستني العميل" }).first().waitFor();
+
+  await client.goto(`${base}/app/content`);
+  const second = client.locator(".items > details").nth(1);
+  await second.locator("summary").first().click();
+  await second.getByText("محتاج تعديل", { exact: true }).click();
+  await second.getByLabel("إيه اللي تحب يتغير؟").fill("خليها أقصر");
+  await press(second.locator(".answer details"), "ابعت");
+  await client.locator(".items .tag", { hasText: "بنعدّل" }).waitFor();
+  await client.locator(".items > details").first().locator("summary").first().click();
+  await shot(client, "07-content"); await phone(client, "/app/content");
+  await press(client, "اعتمد الكل");
+  await client.locator(".items .tag", { hasText: "معتمد" }).first().waitFor();
+
+  await admin.goto(`${base}/studio`); await admin.getByRole("link", { name: /جلسة تصوير مطلوبة/ }).first().waitFor(); await shot(admin, "08-studio");
+  await phone(admin, "/studio"); await admin.goto(`${base}/studio`);
+  await admin.getByRole("link", { name: /كافيه زحل.*طلب تعديل في قطعة واحدة/ }).first().click();
+  const piece = admin.locator(".items > details", { hasText: "خليها أقصر" });
+  await piece.locator("summary").first().click();
+  await piece.getByText("خلي الذكاء الاصطناعي يعدلها").click();
+  await press(piece, "عدّل");
+  await admin.locator(".items", { hasText: "تعديل تجريبي" }).waitFor();
+  await shot(admin, "09-studio-content");
+
+  await admin.getByRole("link", { name: "التصوير", exact: true }).click();
+  await admin.getByLabel("الميعاد، بتوقيت القاهرة").fill(`${new Date().getUTCFullYear() + 1}-03-01T11:00`);
+  await press(admin, "اقترح الميعاد على العميل");
+  await admin.locator(".shoot").waitFor();
+  await phone(admin, new URL(admin.url()).pathname + "?tab=overview");
+  await client.goto(`${base}/app/shoots`); await shot(client, "10-shoot");
+  await press(client, "أكّد الميعاد");
+  await client.locator(".tag", { hasText: "متأكد" }).waitFor();
+
+  await client.goto(`${base}/app/accounts`);
+  await client.getByLabel("لينك الصفحة").fill("javascript:alert(1)");
+  await press(client, "ضيف");
+  await client.getByText("اللينك مش صحيح.").waitFor();
+  await client.getByLabel("لينك الصفحة").fill("instagram.com/zohal");
+  await press(client, "ضيف");
+  await client.getByText("https://instagram.com/zohal").waitFor();
+  await phone(client, "/app/accounts"); await phone(client, "/app/interview"); await phone(client, "/app/plan");
+
+  await admin.goto(`${base}/studio/settings`);
+  await admin.getByLabel(/أسئلتك للعميل/).fill("أول شهر تعريف وثقة.");
+  await press(admin, "احفظ");
+  await admin.getByText("اتحفظ.").waitFor();
+  await admin.goto(`${base}/studio/library`);
+  await admin.getByLabel("الاسم").fill("قالب أسئلة"); await admin.getByLabel(/^اللينك/).fill("canva.com/x");
+  await press(admin, "ضيف");
+  await admin.getByRole("link", { name: "قالب أسئلة" }).waitFor();
+
+  // A locked-out client gets a temporary password that works, and the old session stops.
+  await admin.goto(`${base}/studio`); await admin.locator(".clients a").first().click();
+  await press(admin, "اعمل كلمة مرور مؤقتة");
+  const temporary = (await admin.getByText(/كلمة المرور المؤقتة: /).textContent()).match(/: (\w+)/)[1];
+  await client.goto(`${base}/app`);
+  assert.match(client.url(), /\/login$/);
+  await shot(client, "11-login");
+  await client.getByLabel("الإيميل").fill(emails.client); await client.getByLabel("كلمة المرور").fill(temporary);
+  await press(client, "دخول");
+  await client.getByRole("heading", { name: "أهلا عميل تجربة" }).waitFor();
+
+  assert.deepEqual(problems, []);
+  console.log("journey passed");
+} finally { await browser.close(); }
