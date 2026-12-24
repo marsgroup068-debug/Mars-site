@@ -1,0 +1,28 @@
+import type { Metadata } from "next";
+import { MonthsChart } from "@/components/client";
+import { Empty, Head, MonthNav, Panel, Stat, Who } from "@/components/ui";
+import { requireUser } from "@/lib/auth";
+import { one, rows } from "@/lib/db";
+import { addMonths, egp, ltr, monthEnd, num, pickMonth, shortMonth, showMonth } from "@/lib/words";
+export const metadata: Metadata = { title: "التقارير" };
+
+export default async function Reports({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  await requireUser("finance");
+  const month = pickMonth((await searchParams).month), end = monthEnd(month), from = addMonths(month, -5);
+  const [cats, months, clients, people, bill] = await Promise.all([
+    rows("select c.name, c.kind, sum(e.amount) n from entries e join categories c on c.id = e.category_id where e.void_at is null and c.counts_as = 'profit' and e.on_date between $1 and $2 group by 1, 2 order by n desc", [month, end]),
+    rows("select to_char(on_date, 'YYYY-MM') || '-01' m, coalesce(sum(e.amount) filter (where e.kind = 'in'), 0) got, coalesce(sum(e.amount) filter (where e.kind = 'out'), 0) spent from entries e join categories c on c.id = e.category_id where e.void_at is null and c.counts_as = 'profit' and on_date between $1 and $2 group by 1", [from, end]),
+    rows("select k.id, k.name, coalesce(sum(e.amount) filter (where e.kind = 'in'), 0) got, coalesce(sum(e.amount) filter (where e.kind = 'out'), 0) spent, (select count(*) from content where client_id = k.id and published_on between $1 and $2) pieces from clients k left join (select e.* from entries e join categories c on c.id = e.category_id where c.counts_as = 'profit' and e.void_at is null and e.on_date between $1 and $2) e on e.client_id = k.id group by k.id having count(e.id) > 0 or (select count(*) from content where client_id = k.id and published_on between $1 and $2) > 0 order by got desc", [month, end]),
+    rows(`select u.id, u.name, u.color, count(t.id) done, count(t.id) filter (where t.due_on is null or (t.done_at at time zone 'Africa/Cairo')::date <= t.due_on) ontime, (select count(*) from content where writer_id = u.id and published_on between $1 and $2) wrote, (select count(*) from content where maker_id = u.id and published_on between $1 and $2) made,
+      (select count(*) from tasks where assignee_id = u.id and status <> 'done' and due_on < (now() at time zone 'Africa/Cairo')::date) late from users u left join tasks t on t.assignee_id = u.id and t.status = 'done' and (t.done_at at time zone 'Africa/Cairo')::date between $1 and $2 where u.active group by u.id order by u.id`, [month, end]),
+    one("select coalesce(sum(total), 0) n from invoices where void_at is null and issue_on between $1 and $2", [month, end])]);
+  const sum = (k: string) => cats.filter((c) => c.kind === k).reduce((n, c) => n + c.n, 0), got = sum("in"), spent = sum("out"), net = got - spent;
+  const data = Array.from({ length: 6 }, (_, i) => { const m = addMonths(from, i), r = months.find((x) => x.m === m); return { label: shortMonth(m), in: r?.got ?? 0, out: r?.spent ?? 0 }; });
+  const Side = ({ k, total, title }: { k: string; total: number; title: string }) => <Panel title={title}>{cats.some((c) => c.kind === k) ? <><ul className="shares">{cats.filter((c) => c.kind === k).map((c) => <li key={c.name}><span>{c.name}</span><b>{egp(c.n)}</b><i data-k={k} style={{ width: `${(c.n / total) * 100}%` }} /></li>)}</ul><p className="total">الإجمالي <b>{egp(total)}</b></p></> : <p className="hint">مفيش.</p>}</Panel>;
+  return <><Head title="التقارير" sub="محسوبة على الفلوس اللي دخلت وخرجت فعلًا" /><div className="filters"><MonthNav month={month} base="/reports" /></div>
+    <div className="stats"><Stat label="الدخل" value={egp(got)} /><Stat label="المصروفات" value={egp(spent)} /><Stat label="صافي الربح" value={egp(net)} tone={net < 0 ? "red" : "green"} note={got ? `${ltr(`${Math.round((net / got) * 100)}%`)} من الدخل` : undefined} /><Stat label="فواتير اتعملت" value={egp(bill!.n)} /></div>
+    <Panel title="آخر 6 شهور">{data.some((d) => d.in || d.out) ? <MonthsChart data={data} /> : <Empty title="مفيش حركات في الفترة دي" />}</Panel>
+    <div className="halves"><Side k="in" total={got} title={`دخل ${showMonth(month)}`} /><Side k="out" total={spent} title={`مصروفات ${showMonth(month)}`} /></div>
+    <Panel title="العملاء">{clients.length ? <div className="table flat"><table><thead><tr><th>العميل</th><th>دفع</th><th>صرفنا عليه</th><th>الصافي</th><th>محتوى اتنشر</th></tr></thead><tbody>{clients.map((k) => <tr key={k.id}><td>{k.name}</td><td data-l="دفع" className="n">{egp(k.got)}</td><td data-l="صرفنا عليه" className="n">{egp(k.spent)}</td><td data-l="الصافي" className="n"><b data-tone={k.got < k.spent ? "red" : undefined}>{egp(k.got - k.spent)}</b></td><td data-l="محتوى" className="n">{num(k.pieces)}</td></tr>)}</tbody></table></div> : <Empty title="مفيش حركة للعملاء في الشهر ده" />}<p className="hint">«صرفنا عليه» هي المصروفات اللي ربطتها بالعميل بس، من غير المرتبات.</p></Panel>
+    <Panel title="الفريق"><div className="table flat"><table><thead><tr><th>الاسم</th><th>مهام خلصت</th><th>في ميعادها</th><th>محتوى كتبه</th><th>محتوى نفذه</th><th>متأخر عليه دلوقتي</th></tr></thead><tbody>{people.map((p) => <tr key={p.id}><td><Who name={p.name} color={p.color} /></td><td data-l="مهام خلصت" className="n">{num(p.done)}</td><td data-l="في ميعادها" className="n">{p.done ? `${Math.round((p.ontime / p.done) * 100)}%` : "-"}</td><td data-l="كتبه" className="n">{num(p.wrote)}</td><td data-l="نفذه" className="n">{num(p.made)}</td><td data-l="متأخر" className="n"><b data-tone={p.late ? "red" : undefined}>{num(p.late)}</b></td></tr>)}</tbody></table></div></Panel></>;
+}
