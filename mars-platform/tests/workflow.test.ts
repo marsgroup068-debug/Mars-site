@@ -11,6 +11,7 @@ const flow = await import("../src/lib/workflow");
 const { cairoTime } = await import("../src/lib/dates");
 const { BRIEF_FIELDS, Plan, isPlan } = await import("../src/lib/schemas");
 const math = await import("../src/lib/plan");
+const site = await import("../src/lib/site");
 const { slots } = await import("../src/lib/levels");
 
 const rejects = (p: Promise<unknown>, text: RegExp) => assert.rejects(p, (e: Error) => e instanceof flow.RuleError && text.test(e.message));
@@ -402,4 +403,38 @@ test("filming is booked apart: paid reels go to the first approved scripts, and 
   assert.equal((await flow.itemsToShoot(id)).length, 2);
   await flow.proposeShoot(id, soon(), "المكان", "");
   assert.equal((await reels()).filter((i) => i.shoot_id).length, 2);
+});
+
+test("a visitor's enquiry is checked, kept, and can't be repeated endlessly", async () => {
+  await run("delete from leads");
+  const ask = { name: "سارة", phone: "٠١٠٠ ٠٠٠ ٠٠٠١", business: "كافيه", need: "ads", message: "" };
+  await rejects(site.addLead({ ...ask, name: "" }), /اسمك/);
+  for (const phone of ["123", "abc01000000001", ""]) await rejects(site.addLead({ ...ask, phone }), /رقم/);
+  await site.addLead(ask); await site.addLead({ ...ask, need: "something-else" }); await site.addLead(ask);
+  await rejects(site.addLead(ask), /وصلنا قبل كده/);
+  const leads = await site.getLeads();
+  assert.deepEqual(leads.map((l) => l.phone), Array(3).fill("01000000001"));
+  assert.deepEqual(leads.map((l) => l.need).sort(), ["", "ads", "ads"], "only needs from the form are kept");
+  await site.setLead(leads[0]!.id, "closed");
+  assert.equal(await site.newLeads(), 2);
+  await rejects(site.setLead(leads[0]!.id, "nope"), /حالة/);
+  await run("delete from leads");
+});
+
+test("WhatsApp links get the country code", () => {
+  assert.equal(site.whatsappLink("01000000001"), "https://wa.me/201000000001");
+  assert.equal(site.whatsappLink("+966500000001"), "https://wa.me/966500000001");
+  assert.equal(site.whatsappLink("00201000000001"), "https://wa.me/201000000001");
+});
+
+test("only real pictures go on the public site", async () => {
+  await run("delete from works");
+  const work = { title: "كتالوج", brand: "", service: "design", url: "", data: Buffer.from("<svg onload=alert(1)>") };
+  await rejects(site.addWork(work), /مش صورة/);
+  const data = Buffer.from([0xff, 0xd8, 0xff, 0]);
+  await rejects(site.addWork({ ...work, data, service: "x" }), /الخدمة/);
+  await site.addWork({ ...work, data });
+  assert.equal((await site.getWorks("design")).length, 1);
+  assert.equal((await site.getWorks("ads")).length, 0);
+  await site.removeWork((await site.getWorks())[0]!.id);
 });

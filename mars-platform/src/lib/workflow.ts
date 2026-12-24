@@ -499,7 +499,7 @@ export async function markPublished(id: string, projectId: string) {
 export const getMedia = (projectId: string) => rows<Media>("select id, kind, note from media where project_id = $1 order by created_at, id", [projectId]);
 const MAX_PHOTOS = 30;
 /** The type comes from the file's own first bytes, not from what the browser said it is. */
-function imageType(b: Buffer): string | undefined {
+export function imageType(b: Buffer): string | undefined {
   if (b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "image/png";
   if (b.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) return "image/jpeg";
   if (b.toString("latin1", 0, 4) === "RIFF" && b.toString("latin1", 8, 12) === "WEBP") return "image/webp";

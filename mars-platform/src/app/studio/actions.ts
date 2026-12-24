@@ -8,6 +8,7 @@ import { run, transaction } from "@/lib/db";
 import { BRIEF_FIELDS, type ContentFields } from "@/lib/schemas";
 import { encrypt } from "@/lib/secret";
 import { requireAdmin } from "@/lib/session";
+import * as site from "@/lib/site";
 import type { Project } from "@/lib/types";
 import * as flow from "@/lib/workflow";
 
@@ -231,4 +232,32 @@ export async function removeMedia(_: ActionState, form: FormData) {
 export async function saveColors(_: ActionState, form: FormData) {
   await requireAdmin();
   return perform(() => flow.saveColors(project(form), [field(form, "main"), field(form, "second")]));
+}
+
+// ---------- The company site ----------
+
+export async function setLead(_: ActionState, form: FormData) {
+  await requireAdmin();
+  return perform(() => site.setLead(uuid(form), field(form, "status")));
+}
+export async function removeLead(_: ActionState, form: FormData) {
+  await requireAdmin();
+  return perform(async () => { await site.removeLead(uuid(form)); });
+}
+export async function addWork(_: ActionState, form: FormData) {
+  await requireAdmin();
+  return perform(async () => site.addWork({ title: field(form, "title", 120), brand: field(form, "brand", 80), service: field(form, "service"), url: field(form, "url") ? link(form) : "", data: await picture(form) }), "ظهرت على الموقع.");
+}
+export async function removeWork(_: ActionState, form: FormData) {
+  await requireAdmin();
+  return perform(async () => { await site.removeWork(uuid(form)); });
+}
+export async function saveContact(_: ActionState, form: FormData) {
+  await requireAdmin();
+  return perform(async () => {
+    const email = field(form, "email", 200);
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new flow.RuleError("الإيميل مش صحيح.");
+    const phone = (name: string) => field(form, name) && site.phoneNumber(field(form, name, 40)), url = (name: string) => field(form, name) && link(form, name);
+    await site.saveContact({ whatsapp: phone("whatsapp"), phone: phone("phone"), email, address: field(form, "address", 300), facebook: url("facebook"), instagram: url("instagram"), tiktok: url("tiktok") });
+  });
 }

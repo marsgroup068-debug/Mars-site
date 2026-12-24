@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition, type ReactNode } from "react";
 import type { Action } from "@/lib/actions";
 import { DEFAULT_COLORS, src } from "./draw";
 import { ActionForm } from "./forms";
@@ -18,7 +18,8 @@ async function shrink(file: File, logo: boolean): Promise<Blob> {
   throw new Error("الصورة كبيرة. جرب واحدة أصغر.");
 }
 
-function Upload({ kind, action, project }: { kind: "logo" | "photo"; action: Action; project?: string }) {
+/** An upload with its other fields. The picture is shrunk first. */
+export function UploadForm({ action, logo = false, submit, children }: { action: Action; logo?: boolean; submit: string; children: ReactNode }) {
   const [state, setState] = useState<{ error?: string; ok?: string }>({}), [busy, start] = useTransition(), form = useRef<HTMLFormElement>(null);
   return (
     <form ref={form} className="stack" onSubmit={(e) => {
@@ -27,18 +28,25 @@ function Upload({ kind, action, project }: { kind: "logo" | "photo"; action: Act
       if (busy || !file?.size) return;
       start(async () => {
         try {
-          data.set("file", await shrink(file, kind === "logo"), "image");
+          data.set("file", await shrink(file, logo), "image");
           const result = await action({}, data);
           setState(result);
           if (!result.error) form.current?.reset();
         } catch (err) { setState({ error: err instanceof Error && /[؀-ۿ]/.test(err.message) ? err.message : "الصورة ما اترفعتش. جرب تاني." }); }
       });
     }}>
+      {children}
+      <div className="submit-row"><button className="btn primary" disabled={busy}>{busy ? "بيترفع..." : submit}</button><span role="status" className={state.error ? "error" : "ok"}>{!busy && (state.error ?? state.ok)}</span></div>
+    </form>
+  );
+}
+function Upload({ kind, action, project }: { kind: "logo" | "photo"; action: Action; project?: string }) {
+  return (
+    <UploadForm action={action} logo={kind === "logo"} submit={kind === "logo" ? "ارفع اللوجو" : "ارفع الصورة"}>
       {project && <input type="hidden" name="project" value={project} />}<input type="hidden" name="kind" value={kind} />
       <label>{kind === "logo" ? "ملف اللوجو (يفضل PNG من غير خلفية)" : "الصورة"}<input name="file" type="file" accept="image/png,image/jpeg,image/webp" required /></label>
       {kind === "photo" && <label>فيها إيه؟<input name="note" required maxLength={300} placeholder="مثلا: طبق الفطار من فوق على ترابيزة خشب" /><small>الذكاء الاصطناعي بيختار الصورة على أساس الوصف ده</small></label>}
-      <div className="submit-row"><button className="btn primary" disabled={busy}>{busy ? "بيترفع..." : kind === "logo" ? "ارفع اللوجو" : "ارفع الصورة"}</button><span role="status" className={state.error ? "error" : "ok"}>{!busy && (state.error ?? state.ok)}</span></div>
-    </form>
+    </UploadForm>
   );
 }
 

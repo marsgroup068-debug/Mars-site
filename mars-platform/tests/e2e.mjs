@@ -51,7 +51,44 @@ try {
   assert.equal((await client.goto(`${base}/studio`)).status(), 404, "clients can't open the studio");
   execFileSync("node", ["scripts/make-admin.mjs", emails.admin]);
 
-  await client.goto(`${base}/`); await shot(client, "01-landing"); await phone(client, "/", "02-landing-phone");
+
+  // The company site: every page opens and fits a phone, and an enquiry reaches the studio
+  const guest = await browser.newPage({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2 });
+  guest.on("console", (m) => m.type() === "error" && !m.text().includes("404") && problems.push(`${guest.url()}: ${m.text()}`)); guest.on("pageerror", (e) => problems.push(`${guest.url()}: ${e}`));
+  const whole = async (name) => process.env.SHOTS && guest.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true, scale: "css" });
+  for (const [path, name] of [["/", "home"], ["/services", "services"], ["/services/systems", "service"], ["/services/filming", "service-film"], ["/work", "work"], ["/ai", "ai"], ["/about", "about"], ["/contact", "contact"]]) {
+    await guest.setViewportSize({ width: 1280, height: 860 });
+    assert.equal((await guest.goto(base + path)).status(), 200, path);
+    assert.equal(await guest.locator("h1").count(), 1, `${path} has one main heading`);
+    await guest.evaluate(async () => { document.querySelectorAll("img").forEach((i) => { i.loading = "eager"; }); await Promise.all([...document.images].map((i) => i.complete || new Promise((r) => { i.onload = i.onerror = r; }))); });
+    assert.deepEqual(await guest.evaluate(() => [...document.images].filter((i) => !i.naturalWidth).map((i) => i.src)), [], `${path} pictures load`);
+    await whole(`site-${name}`);
+    await guest.setViewportSize({ width: 768, height: 900 });
+    if (await guest.evaluate(() => document.documentElement.scrollWidth - innerWidth) > 0) problems.push(`${path}: wider than a tablet`);
+    await phone(guest, path); await guest.setViewportSize({ width: 375, height: 780 }); await whole(`site-${name}-phone`);
+  }
+  await guest.goto(base); await guest.getByRole("button", { name: "القايمة" }).click(); await shot(guest, "site-menu");
+  await guest.getByRole("navigation", { name: "الموقع" }).getByRole("link", { name: "الخدمات" }).click(); await guest.waitForURL("**/services");
+  await guest.setViewportSize({ width: 1280, height: 860 });
+  await guest.goto(base); await guest.getByRole("button", { name: "الشغل كبر والمتابعة بتضيع" }).click();
+  await guest.locator(".advice").getByRole("link", { name: "سيستم إدارة" }).click(); await guest.waitForURL("**/services/systems");
+  await guest.getByRole("link", { name: "اسأل عن الخدمة" }).click(); await guest.waitForURL("**/contact?need=systems");
+  assert.equal(await guest.getByLabel("محتاج إيه").inputValue(), "systems");
+  await guest.getByLabel("اسمك").fill(`زائر ${stamp}`); await guest.getByLabel("رقم الموبايل").fill("12"); await press(guest, "ابعت طلبك");
+  await guest.getByText("رقم الموبايل مش صحيح.").waitFor(); assert.equal(await guest.getByLabel("اسمك").inputValue(), `زائر ${stamp}`);
+  await guest.getByLabel("رقم الموبايل").fill(`010${String(stamp).slice(-8)}`); await press(guest, "ابعت طلبك"); await guest.getByText("طلبك وصلنا").waitFor(); await shot(guest, "site-thanks");
+  assert.equal((await guest.goto(`${base}/services/nothing`)).status(), 404);
+  await admin.goto(`${base}/studio`); await admin.getByRole("link", { name: /من الموقع/ }).click(); await admin.waitForURL("**/studio/site");
+  await admin.locator("summary", { hasText: `زائر ${stamp}` }).click(); await shot(admin, "site-studio"); await press(admin.locator("details[open]"), "اتكلمنا"); await admin.locator("summary", { hasText: `زائر ${stamp}` }).getByText("اتكلمنا").waitFor();
+  if (process.env.PHOTO) {
+    await admin.getByLabel("صورة الشغل").setInputFiles(process.env.PHOTO); await admin.getByLabel("عنوان الشغل").fill(`شغل ${stamp}`); await admin.locator("select[name=service]").selectOption("filming"); await press(admin, "ضيف للموقع"); await admin.getByText("ظهرت على الموقع.").waitFor();
+    await guest.goto(`${base}/services/filming`); await guest.getByRole("heading", { name: `شغل ${stamp}` }).waitFor(); assert.ok(await guest.locator(".works img").first().evaluate((i) => i.decode().then(() => i.naturalWidth > 0)));
+    await admin.reload(); await admin.locator(".photos li", { hasText: `شغل ${stamp}` }).getByRole("button").click(); await admin.locator(".photos li", { hasText: `شغل ${stamp}` }).waitFor({ state: "detached" });
+  }
+  await admin.getByLabel("رقم واتساب").fill("01000000001"); await press(admin, "احفظ بيانات التواصل"); await admin.getByText("اتحفظ.").waitFor();
+  await guest.goto(base); assert.match(await guest.locator(".float").getAttribute("href"), /wa\.me\/201000000001/);
+  await admin.getByLabel("رقم واتساب").fill(""); await press(admin, "احفظ بيانات التواصل"); await guest.waitForTimeout(800); await guest.reload(); assert.equal(await guest.locator(".float").count(), 0);
+  await phone(admin, "/studio/site"); await guest.close();
   await client.goto(`${base}/app/interview`);
   const answers = ["كافيه زحل", "كافيه ومحمصة بن", "من 2019، وعندنا محمصة", "فرع واحد في المعادي، وبنوصل للقاهرة",
     "قهوة مختصة وفطار وبن بالكيلو", "الفلات وايت، وأعلى ربح البن بالكيلو", "من 80 لـ 200 جنيه", "250 جنيه", "نبدل أي طلب ما عجبش صاحبه",

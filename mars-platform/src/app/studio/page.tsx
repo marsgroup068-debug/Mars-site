@@ -5,6 +5,7 @@ import { Empty, Tag } from "@/components/ui";
 import { pieces, reelsCount } from "@/lib/count";
 import { rows } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
+import { newLeads } from "@/lib/site";
 import { DRAWN } from "@/lib/workflow";
 
 export const metadata: Metadata = { title: "الاستوديو" };
@@ -58,12 +59,13 @@ export default async function Studio() {
     if (r.plan === "approved" && r.months > 0 && r.months < 3 && r.month_end) t.push([`محتوى الشهر ${r.months} معتمد. جهز الشهر ${r.months + 1}`, "content"]);
     return t.map(([text, tab]) => ({ r, text, tab }));
   });
-  const title = (r: Row) => r.business || r.name;
+  const waiting = await newLeads(), title = (r: Row) => r.business || r.name;
 
   return (
     <>
       {list.some((r) => r.running) && <KeepFresh />}
       <h1>محتاج منك</h1>
+      {waiting > 0 && <p className="notice"><Link href="/studio/site">{waiting === 1 ? "طلب جديد من الموقع مستني تكلمه" : `طلبات جديدة من الموقع مستنية ترد عليها: ${waiting}`}</Link></p>}
       {tasks.length ? <ul className="desk">{list.filter((r) => tasks.some((t) => t.r === r)).map((r) => (
         <li key={r.id}><h2><Link href={`/studio/clients/${r.id}`}>{title(r)}</Link></h2>
           <ul>{tasks.filter((t) => t.r === r).map(({ text, tab }) => <li key={text}><Link href={`/studio/clients/${r.id}?tab=${tab}`}>{text}</Link></li>)}</ul></li>))}</ul>
