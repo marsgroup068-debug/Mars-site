@@ -338,3 +338,39 @@ test("brand pictures: real images only, one logo, and no reach into another clie
   await rejects(flow.saveColors(id, ["red", "#000000"]), /اللون/);
   await flow.saveColors(id, ["#0b5d3b", "#f2c14e"]);
 });
+
+test("scripts: every reel has one, and the client can change it until it is filmed", async () => {
+  await run("update settings set team_review = false");
+  const id = await client();
+  await flow.saveBrief(id, full); await flow.completeBrief(id);
+  await flow.runJob((await flow.saveSubscription(id, plan))!);
+  await flow.runJob((await flow.answerStrategy((await flow.latestStrategy(id))!.id, id, true, ""))!);
+  const items = await flow.getItems(id), reels = items.filter((i) => i.format === "ريل"), get = async (x: string) => (await flow.getItems(id)).find((i) => i.id === x)!;
+  assert.ok(items.every((i) => (i.format === "ريل") === !!i.reel));
+  const r = reels[0]!, other = await client();
+  await rejects(flow.pickHook(r.id, other, 0), /اتغير/);
+  await flow.pickHook(r.id, id, 0);
+  let now = await get(r.id);
+  assert.deepEqual([now.hook, now.reel!.hooks[0]], [r.reel!.hooks[0], r.hook]);
+  await rejects(flow.saveScript(r.id, id, "هوك", { ...r.reel, scenes: [] }), /مشهد/);
+  await rejects(flow.saveScript(items.find((i) => i.format !== "ريل")!.id, id, "هوك", r.reel), /مش هيتغير/);
+  await flow.saveScript(r.id, id, "هوك جديد", r.reel);
+  const versions = await flow.getVersions(r.id, id);
+  assert.equal(versions.length, 2);
+  await rejects(flow.restoreScript(r.id, other, versions[1]!.id), /مش موجودة/);
+  await flow.restoreScript(r.id, id, versions[1]!.id);
+  assert.equal((await get(r.id)).hook, r.hook);
+
+  // Approving the scripts leaves the posts waiting, and an approved script can still be made stronger
+  await flow.answerItems(id, undefined, true, "", true);
+  assert.ok((await flow.getItems(id)).every((i) => i.status === (i.reel ? "approved" : "client_review")));
+  await flow.runJob((await flow.renewScript(r.id, id, ""))!);
+  now = await get(r.id);
+  assert.equal(now.status, "client_review"); assert.match(now.reel!.why, /تعديل/);
+  await flow.answerItems(id, r.id, true, "");
+  await flow.proposeShoot(id, soon(), "المكان", "");
+  const shoot = (await one<{ id: string }>("select id from shoots where project_id = $1", [id]))!;
+  await flow.answerShoot(shoot.id, id, true, ""); await flow.finishShoot(shoot.id, id);
+  await rejects(flow.saveScript(r.id, id, "متأخر", r.reel), /اتصور/);
+  await rejects(flow.renewScript(r.id, id, ""), /اتصور/);
+});

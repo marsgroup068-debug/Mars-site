@@ -23,7 +23,7 @@ export default async function Page() {
       {!p.brief_completed_at && <p className="notice">فتحنا ملف نشاطك عشان تكمل أسئلة جديدة. لما تعتمده، الخطة هتتكتب من جديد عليه. <Link href="/app/interview">كمل الأسئلة</Link></p>}
       {s.status === "client_review" && <Working jobs={jobs} kind="strategy" label="بنكتب نسخة جديدة من خطتك" />}
       {s.status === "client_review" && !media.length && <p className="notice">قبل ما تعتمد الخطة، <Link href="/app/brand">ارفع اللوجو وصور منتجاتك</Link>. المحتوى والتصميمات بيبدأوا بعد الاعتماد على طول، وهيستخدموها.</p>}
-      {s.status === "client_review" && !busy && p.brief_completed_at && <Answer action={answerPlan} id={s.id} yes="اعتمد الخطة" no="محتاجة تعديل" ask="إيه اللي تحب يتغير؟" />}
+      {s.status === "client_review" && !busy && p.brief_completed_at && <div className="decide"><Answer action={answerPlan} id={s.id} yes="اعتمد الخطة" no="محتاجة تعديل" ask="إيه اللي تحب يتغير؟" /></div>}
     </>
   );
 }

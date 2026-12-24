@@ -62,8 +62,9 @@ export default async function Studio() {
     <>
       {list.some((r) => r.running) && <KeepFresh />}
       <h1>محتاج منك</h1>
-      {tasks.length ? <ul className="tasks">{tasks.map(({ r, text, tab }) => (
-        <li key={r.id + text}><Link href={`/studio/clients/${r.id}?tab=${tab}`}><b>{title(r)}</b><span>{text}</span></Link></li>))}</ul>
+      {tasks.length ? <ul className="desk">{list.filter((r) => tasks.some((t) => t.r === r)).map((r) => (
+        <li key={r.id}><h2><Link href={`/studio/clients/${r.id}`}>{title(r)}</Link></h2>
+          <ul>{tasks.filter((t) => t.r === r).map(({ text, tab }) => <li key={text}><Link href={`/studio/clients/${r.id}?tab=${tab}`}>{text}</Link></li>)}</ul></li>))}</ul>
         : <p className="sub">مفيش حاجة مستنياك دلوقتي.</p>}
       <h2>كل العملاء</h2>
       {list.length ? <ul className="clients">{list.map((r) => (

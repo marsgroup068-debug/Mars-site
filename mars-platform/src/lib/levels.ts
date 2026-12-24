@@ -12,6 +12,9 @@ export const LEVELS = [
 ] as const;
 export const levelOf = (n: number | null | undefined) => LEVELS.find((l) => l.level === n);
 
+/** How a month's reels lean between the circles at each level. */
+export const CIRCLES = ["", "حوالي نصهم See، وتلتهم Think، والباقي Do. قطعة Care واحدة لو فيه عملاء حاليين", "موزعين تقريبا بالتساوي بين See وThink وDo، ومعاهم 2 أو 3 Care للعملاء الحاليين", "نصهم تقريبا Do وThink للإعلانات، وريلز See للوصول لشرايح جديدة، وواحد Care على الأقل"];
+
 /** Publishing days for a month, with the reels spread evenly between the designs. */
 export function slots(posts: number, reels: number): { day: number; reel: boolean }[] {
   return Array.from({ length: posts }, (_, i) => ({

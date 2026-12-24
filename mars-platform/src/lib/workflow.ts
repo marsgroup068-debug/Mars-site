@@ -1,11 +1,11 @@
 import { ai, AIError, isDemo, type Result, type Usage } from "./ai";
-import { analysisPrompt, contentPrompt, directionPrompt, executionPrompt, interviewSystem, researchPrompt, rewritePrompt, supportSystem, type PlanInput } from "./ai/prompts";
+import { analysisPrompt, contentPrompt, directionPrompt, executionPrompt, interviewSystem, researchPrompt, rewritePrompt, supportSystem, trendsPrompt, type PlanInput } from "./ai/prompts";
 import { one, rows, run, transaction } from "./db";
 import { addDays, showDateTime, today } from "./dates";
 import { levelOf, slots } from "./levels";
 import { essentials, firstDay, fixMix, settle } from "./plan";
-import { Analysis, BRIEF_FIELDS, ContentFields, Direction, Execution, isPlan, Plan, ShortPlan, type Brief, type ContentDraft, type Strategy } from "./schemas";
-import type { Item, Job, Media, Message, Package, Payment, Project, Resource, Settings, Shoot, StrategyRow } from "./types";
+import { Analysis, BRIEF_FIELDS, ContentFields, Direction, Execution, isFilm, isPlan, Plan, Reel, ShortPlan, type Brief, type ContentDraft, type Strategy } from "./schemas";
+import type { Item, Job, Media, Message, Package, Payment, Project, Resource, ScriptVersion, Settings, Shoot, StrategyRow } from "./types";
 
 /** A rule the person ran into. The message is shown to them. */
 export class RuleError extends Error {}
@@ -320,6 +320,14 @@ export async function startContent(projectId: string, month: number, bySystem = 
   if (await one("select 1 from content_items where project_id = $1 and month = $2", [projectId, month])) throw new RuleError("محتوى الشهر ده موجود خلاص.");
   return startJob(projectId, "content", "content", { month, auto: bySystem && await onAutopilot() });
 }
+/** What works in reels for this field now, looked up at most every two weeks. */
+async function trendsFor(p: Project, writer: Awaited<ReturnType<typeof ai>>): Promise<string> {
+  if (p.trends_at && p.trends_at.getTime() > Date.now() - 14 * 86_400_000) return p.trends;
+  const { value, usage } = await writer.research(trendsPrompt(p));
+  await recordUsage(p.id, "trends", usage);
+  await run("update projects set trends = $2, trends_at = now() where id = $1", [p.id, value || p.trends]);
+  return value || p.trends;
+}
 const BATCH = 8;
 /** The writer sees short codes instead of ids, so it can't misspell one. */
 const photosFor = async (projectId: string) => (await getMedia(projectId)).filter((m) => m.kind === "photo").map((m, i) => ({ code: `p${i + 1}`, id: m.id, note: m.note }));
@@ -332,6 +340,7 @@ async function writeContent(job: Job) {
   const strategy = (await latestStrategy(p.id))!.data;
   const { playbook } = await getSettings();
   const earlier = (await getItems(p.id)).map((i) => i.title), photos = await photosFor(p.id), resources = await resourceText(p.id), writer = await ai();
+  const trends = p.reels_per_month ? await trendsFor(p, writer) : "";
   // The plan decides how many sessions the month needs, within what the package covers.
   const planned = strategy.shoots.filter((s) => s.month === month).reduce((n, s) => n + s.sessions, 0);
   const sessions = Math.min(p.shoots_per_month, strategy.shoots.length ? planned : p.shoots_per_month);
@@ -341,14 +350,14 @@ async function writeContent(job: Job) {
     const from = written.length, batch = wanted.slice(from, from + BATCH);
     await run("update jobs set step = $2 where id = $1", [job.id, `كتبنا ${from} من ${wanted.length}`]);
     const input = { project: p, strategy, sessions, slots: batch, from, photos: photos.map((x) => x.code) };
-    const { value, usage } = await writer.content(contentPrompt(input, { playbook, resources, month, photos, earlier: [...earlier, ...written.map((i) => i.title)] }), input);
+    const { value, usage } = await writer.content(contentPrompt(input, { playbook, resources, month, photos, trends, earlier: [...earlier, ...written.map((i) => i.reel ? `${i.title} (${i.reel.stage})` : i.title)] }), input);
     await recordUsage(p.id, "content", usage);
     if (!value.items.length) throw new AIError("المحتوى رجع فاضي. جرب تاني.");
     value.items.slice(0, batch.length).forEach((item, k) => {
       const { day, reel } = batch[k]!;
       // The package fixes what each place in the month is, whatever the writer called it.
       const format = reel ? "ريل" : item.format === "كاروسيل" ? "كاروسيل" : "تصميم", needs_shoot = reel && sessions > 0 && item.needs_shoot;
-      written.push({ ...item, day, format, needs_shoot, shot_list: needs_shoot ? item.shot_list : [], design: withIds(item.design, photos) });
+      written.push({ ...item, day, format, needs_shoot, shot_list: needs_shoot ? item.shot_list : [], design: withIds(item.design, photos), reel: reel ? item.reel : null });
     });
   }
   // The plan's own dates hold unless the client took too long to approve it.
@@ -358,19 +367,68 @@ async function writeContent(job: Job) {
       [p.id, firstPost], tx))!.starts_on;
     for (const { day, ...i } of written) {
       const offset = (month - 1) * 30 + day - 1;
-      await run(`insert into content_items (project_id, month, scheduled_on, platform, format, pillar, title, hook, script, caption, hashtags, design_brief, needs_shoot, shot_list, status, design)
-        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
-        [p.id, month, addDays(start, offset), i.platform, i.format, i.pillar, i.title, i.hook, i.script, i.caption, i.hashtags, i.design_brief, i.needs_shoot, i.shot_list, job.params.auto ? "client_review" : "draft", i.design], tx);
+      await run(`insert into content_items (project_id, month, scheduled_on, platform, format, pillar, title, hook, script, caption, hashtags, design_brief, needs_shoot, shot_list, status, design, reel)
+        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
+        [p.id, month, addDays(start, offset), i.platform, i.format, i.pillar, i.title, i.hook, i.script, i.caption, i.hashtags, i.design_brief, i.needs_shoot, i.shot_list, job.params.auto ? "client_review" : "draft", i.design, i.reel], tx);
     }
   });
+}
+
+/** Keeps the script a change is about to replace, so it can be brought back. */
+async function keepScript(id: string, next: { hook: string; reel: Reel | null; script: string }) {
+  await run(`insert into script_versions (item_id, hook, reel, script) select id, hook, reel, script from content_items
+    where id = $1 and format in ('ريل', 'ستوري') and (hook, script, reel) is distinct from ($2::text, $3::text, $4::jsonb)`, [id, next.hook, next.script, next.reel]);
+  await run("delete from script_versions where item_id = $1 and id not in (select id from script_versions where item_id = $1 order by created_at desc limit 10)", [id]);
+}
+export const getVersions = (id: string, projectId: string) =>
+  rows<ScriptVersion>("select v.* from script_versions v join content_items c on c.id = v.item_id where c.id = $1 and c.project_id = $2 order by v.created_at desc", [id, projectId]);
+/** A client can change a script until it is filmed. After that the words are already on tape. */
+const UNFILMED = `format = 'ريل' and status in ('client_review', 'approved') and asset_url = ''
+  and not exists (select 1 from shoots s where s.id = shoot_id and s.status = 'done')`;
+export const canEditScript = async (id: string, projectId: string) => !!await one(`select 1 from content_items where id = $1 and project_id = $2 and ${UNFILMED}`, [id, projectId]);
+const filmed = () => new RuleError("السكريبت ده اتصور أو بيتعدل دلوقتي، فمش هيتغير.");
+async function putScript(id: string, projectId: string, hook: string, reel: Reel | null, script = "") {
+  if (!await one(`select 1 from content_items where id = $1 and project_id = $2 and ${UNFILMED}`, [id, projectId])) throw filmed();
+  await keepScript(id, { hook, reel, script });
+  if (!await run(`update content_items set hook = $3, reel = $4, script = $5 where id = $1 and project_id = $2 and ${UNFILMED}`, [id, projectId, hook, reel, script])) throw filmed();
+}
+export async function saveScript(id: string, projectId: string, hook: string, reel: unknown) {
+  const r = Reel.safeParse(reel);
+  if (!r.success || !hook.trim() || !r.data.scenes.length || !r.data.cta) throw new RuleError("السكريبت محتاج هوك ومشهد واحد على الأقل وCTA.");
+  await putScript(id, projectId, hook.trim(), r.data);
+}
+/** Swaps the opening line with one of its alternatives. */
+export async function pickHook(id: string, projectId: string, index: number) {
+  const item = await one<Item>("select * from content_items where id = $1 and project_id = $2", [id, projectId]), next = item?.reel?.hooks[index];
+  if (!next) throw new RuleError("الهوك ده اتغير. حدّث الصفحة.");
+  await putScript(id, projectId, next, { ...item!.reel!, hooks: item!.reel!.hooks.map((h, i) => i === index ? item!.hook : h) });
+}
+export async function restoreScript(id: string, projectId: string, version: string) {
+  const v = (await getVersions(id, projectId)).find((x) => x.id === version);
+  if (!v) throw new RuleError("النسخة دي مش موجودة.");
+  await putScript(id, projectId, v.hook, v.reel, v.script);
+}
+/** The client asks for a stronger script, even after approving it. It comes back for their review. */
+export async function renewScript(id: string, projectId: string, note: string): Promise<string | undefined> {
+  mustBeActive(await mustProject(projectId));
+  const wish = note.trim() || "اكتب نسخة أقوى من السكريبت: هوك من نوع مختلف، ومشاهد أسرع، وCTA أوضح. نفس الموضوع ونفس الدايرة.";
+  if (!await run(`update content_items set status = 'changes_requested', client_note = $3 where id = $1 and project_id = $2 and ${UNFILMED}`, [id, projectId, wish])) throw filmed();
+  return autoRewrite(projectId, id, wish);
+}
+/** Starts the rewrite, unless a person reviews first or this piece has been rewritten enough times. */
+async function autoRewrite(projectId: string, id: string, note: string): Promise<string | undefined> {
+  if ((await mustProject(projectId)).status !== "active" || !await onAutopilot()) return;
+  const before = (await one<{ n: number }>("select count(*)::int as n from jobs where project_id = $1 and lock_key = $2 and status = 'done'", [projectId, `rewrite:${id}`]))!.n;
+  if (before < MAX_AUTO_CHANGES) return startRewrite(id, projectId, note, true);
 }
 
 const EDITABLE = "status in ('draft', 'changes_requested')";
 async function updateItem(id: string, projectId: string, fields: ContentFields, extra = "") {
   const f = ContentFields.parse(fields);
-  return run(`update content_items set platform=$3, format=$4, pillar=$5, title=$6, hook=$7, script=$8, caption=$9, hashtags=$10, design_brief=$11, needs_shoot=$12, shot_list=$13, design=$14 ${extra}
+  if (await one(`select 1 from content_items where id = $1 and project_id = $2 and ${EDITABLE}`, [id, projectId])) await keepScript(id, f);
+  return run(`update content_items set platform=$3, format=$4, pillar=$5, title=$6, hook=$7, script=$8, caption=$9, hashtags=$10, design_brief=$11, needs_shoot=$12, shot_list=$13, design=$14, reel=$15 ${extra}
     where id = $1 and project_id = $2 and ${EDITABLE}`,
-    [id, projectId, f.platform, f.format, f.pillar, f.title, f.hook, f.script, f.caption, f.hashtags, f.design_brief, f.needs_shoot, f.shot_list, f.design]);
+    [id, projectId, f.platform, f.format, f.pillar, f.title, f.hook, f.script, f.caption, f.hashtags, f.design_brief, f.needs_shoot, f.shot_list, f.design, f.reel]);
 }
 export async function saveItem(id: string, projectId: string, fields: ContentFields, scheduledOn: string) {
   if (!ContentFields.safeParse(fields).success || !/^\d{4}-\d{2}-\d{2}$/.test(scheduledOn)) throw new RuleError("فيه خانة مش مظبوطة.");
@@ -394,7 +452,9 @@ async function rewriteItem(job: Job) {
   const { playbook } = await getSettings();
   const photos = await photosFor(p.id);
   if (fields.design) fields.design.photo = photos.find((x) => x.id === fields.design!.photo)?.code ?? null;
-  const { value, usage } = await (await ai()).rewrite(rewritePrompt(p, playbook, strategy.data, fields, photos, instructions!), fields, instructions!);
+  const film = isFilm(item.format), writer = await ai(), trends = film ? await trendsFor(p, writer) : "";
+  const { value, usage } = await writer.rewrite(rewritePrompt(p, playbook, strategy.data, fields, photos, trends, instructions!), fields, instructions!);
+  Object.assign(value, { format: item.format, reel: film ? value.reel ?? fields.reel : null });
   value.design = withIds(value.design, photos);
   await recordUsage(p.id, "rewrite", usage);
   if (!await updateItem(item.id, p.id, value, job.params.auto ? ", status = 'client_review'" : "")) throw new RuleError("القطعة اتبعتت للعميل، فالتعديل ما اتحفظش.");
@@ -409,14 +469,13 @@ export async function sendItems(projectId: string, id?: string) {
   if (!n) throw new RuleError("مفيش محتوى جاهز للإرسال.");
   return n;
 }
-export async function answerItems(projectId: string, id: string | undefined, approve: boolean, note: string): Promise<string | undefined> {
+export async function answerItems(projectId: string, id: string | undefined, approve: boolean, note: string, films?: boolean): Promise<string | undefined> {
   if (!approve && (!id || !note.trim())) throw new RuleError("اكتب التعديل اللي محتاجه.");
-  const n = await run(`update content_items set status = $3, client_note = $4 where project_id = $1 and ($2::uuid is null or id = $2) and status = 'client_review'`,
-    [projectId, id ?? null, approve ? "approved" : "changes_requested", approve ? "" : note.trim()]);
+  const n = await run(`update content_items set status = $3, client_note = $4 where project_id = $1 and ($2::uuid is null or id = $2) and status = 'client_review'
+    and ($5::boolean is null or (format in ('ريل', 'ستوري')) = $5)`,
+    [projectId, id ?? null, approve ? "approved" : "changes_requested", approve ? "" : note.trim(), films ?? null]);
   if (!n) throw new RuleError("المحتوى ده اتغير. حدّث الصفحة.");
-  if (approve || (await mustProject(projectId)).status !== "active" || !await onAutopilot()) return;
-  const before = (await one<{ n: number }>("select count(*)::int as n from jobs where project_id = $1 and lock_key = $2 and status = 'done'", [projectId, `rewrite:${id}`]))!.n;
-  if (before < MAX_AUTO_CHANGES) return startRewrite(id!, projectId, note, true);
+  if (!approve) return autoRewrite(projectId, id!, note);
 }
 export async function saveAsset(id: string, projectId: string, url: string) {
   if (!await run("update content_items set asset_url = $3 where id = $1 and project_id = $2 and status = 'approved'", [id, projectId, url]))

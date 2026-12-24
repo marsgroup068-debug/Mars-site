@@ -165,18 +165,41 @@ export const Design = z.object({
 });
 export type Design = z.infer<typeof Design>;
 
+/** The four audience circles Google's marketing team made known, widest first. */
+export const STAGES = ["See", "Think", "Do", "Care"] as const;
+export type Stage = (typeof STAGES)[number];
+export const Reel = z.object({
+  stage: z.enum(STAGES).describe("الدايرة اللي الريل بيكلمها"),
+  why: text.describe("سطر واحد: ليه الناس دي هتقف وتكمل"),
+  hook_show: text.describe("اللي بنشوفه في أول 3 ثواني"),
+  hooks: list.describe("هوكين بديلين لنفس الريل، كل واحد من نوع مختلف عن الأساسي"),
+  scenes: z.array(z.object({
+    seconds: whole.describe("مدة المشهد"),
+    say: text.describe("الكلام اللي بيتقال بالحرف، أو فاضي لو المشهد من غير كلام"),
+    show: text.describe("اللقطة والحركة"),
+    screen: text.describe("المكتوب على الشاشة لحد 6 كلمات، أو فاضي"),
+  })).describe("من 3 لـ 6 مشاهد بعد الهوك وقبل الـ CTA"),
+  cta: text.describe("الجملة الأخيرة بالحرف، فيها طلب واحد"),
+  cta_show: text.describe("اللي بنشوفه مع الـ CTA"),
+});
+export type Reel = z.infer<typeof Reel>;
+export const isFilm = (format: string) => format === "ريل" || format === "ستوري";
+/** How long a reel runs, with 3 seconds each for the hook and the call to action. */
+export const lengthOf = (r: Reel) => 6 + r.scenes.reduce((n, s) => n + Math.max(0, s.seconds), 0);
+
 export const ContentFields = z.object({
   platform: z.enum(PLATFORMS),
   format: z.enum(FORMATS),
   pillar: text, title: text,
-  hook: text.describe("أول جملة أو أول 3 ثواني"),
-  script: text.describe("السكريبت كامل للريل. فاضي للتصميم والكاروسيل لأن نصهم في design"),
+  hook: text.describe("للريل: أول جملة تتقال بالحرف. لغيره: الجملة اللي بتشد"),
+  script: text.describe("فاضي دايما. سكريبت الريل مكانه reel، ونص التصميم مكانه design"),
   caption: text,
   hashtags: z.array(text),
   design_brief: text.describe("توجيه واضح للمونتير. فاضي للتصميم والكاروسيل"),
   needs_shoot: z.boolean(),
   shot_list: z.array(text).describe("اللقطات المطلوبة، فاضية لو مفيش تصوير"),
   design: Design.nullable(),
+  reel: Reel.nullable().describe("السكريبت الكامل للريل. null لغير الريل"),
 });
 export type ContentFields = z.infer<typeof ContentFields>;
 /** What the writer returns: a piece always comes with its design, or the cover for a reel. */

@@ -1,6 +1,6 @@
 "use server";
 import { randomInt } from "node:crypto";
-import { field, lines, link, perform, picture, uuid, type ActionState } from "@/lib/actions";
+import { field, lines, link, perform, picture, reelFrom, uuid, type ActionState } from "@/lib/actions";
 import { checkKey } from "@/lib/ai/claude";
 import { auth } from "@/lib/auth";
 import { cairoTime } from "@/lib/dates";
@@ -78,7 +78,7 @@ export async function saveItem(_: ActionState, form: FormData) {
     platform: field(form, "platform") as ContentFields["platform"], format: field(form, "format") as ContentFields["format"],
     pillar: field(form, "pillar"), title: field(form, "title"), hook: field(form, "hook"), script: field(form, "script"), caption: field(form, "caption"),
     hashtags: field(form, "hashtags").split(/\s+/).filter(Boolean).map((h) => (h.startsWith("#") ? h : `#${h}`)),
-    design_brief: field(form, "design_brief"), needs_shoot: form.has("needs_shoot"), shot_list: lines(form, "shot_list"), design: designFrom(form),
+    design_brief: field(form, "design_brief"), needs_shoot: form.has("needs_shoot"), shot_list: lines(form, "shot_list"), design: designFrom(form), reel: reelFrom(form),
   }, field(form, "scheduled_on")));
 }
 export async function rewriteItem(_: ActionState, form: FormData) {

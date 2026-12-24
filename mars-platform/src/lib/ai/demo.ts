@@ -1,6 +1,6 @@
 import { showDay, addDays } from "../dates";
 import { occasions } from "../plan";
-import { BRIEF_FIELDS, type ContentDraft } from "../schemas";
+import { BRIEF_FIELDS, STAGES, type ContentDraft } from "../schemas";
 import type { Provider } from "./index";
 
 /* Fixed answers for trying the whole journey without an API key. Nothing here is AI output. */
@@ -117,7 +117,14 @@ export const demo: Provider = {
       return {
         platform: i % 4 === 3 ? "TikTok" : "Instagram", format: reel ? "ريل" : carousel ? "كاروسيل" : "تصميم",
         pillar: pillar.name, title: `${pillar.name}: فكرة ${i + 1}`, hook: "أول سؤال بنسمعه كل يوم...",
-        script: reel ? `مشهد 1: لقطة قريبة من جوه ${name}.\nالصوت: "أول سؤال بنسمعه كل يوم هو..."\n\nمشهد 2: حد من الفريق بيجاوب للكاميرا.\n\nمشهد 3: النتيجة، والعنوان على الشاشة.` : "",
+        script: "", reel: reel ? {
+          stage: STAGES[Math.floor(i / 2) % 4]!, why: "السؤال ده بيوقف ناس كتير قبل ما تشتري",
+          hook_show: `لقطة قريبة من جوه ${name}، والإيد داخلة الكادر`, hooks: ["استنى، ما تدفعش قبل ما تسأل السؤال ده", "3 من كل 5 رسايل بتوصلنا فيها نفس السؤال"],
+          scenes: [{ seconds: 6, say: "الناس بتسأل: هو ليه سعركم مختلف؟", show: "حد من الفريق بيتكلم للكاميرا وهو شغال", screen: "ليه السعر مختلف؟" },
+            { seconds: 8, say: "عشان اللي بتاخده هنا بنعمله بإيدينا كل يوم.", show: "لقطات سريعة من التجهيز", screen: "كل يوم من الأول" },
+            { seconds: 7, say: "والفرق ده بتلاحظه من أول مرة.", show: "رد فعل عميل بموافقته", screen: "" }],
+          cta: "اكتبلنا سؤالك في الكومنتات وهنرد عليك بفيديو.", cta_show: `الفريق قدام اسم ${name}`,
+        } : null,
         caption: `عندك نفس السؤال؟ اكتبه في التعليقات وفريق ${name} هيرد عليك.`,
         hashtags: ["#تجربة", "#مصر", "#القاهرة", "#محتوى_تجريبي"],
         design_brief: reel ? "قطع سريع، ترجمة على الشاشة، موسيقى هادية." : "",
@@ -135,6 +142,7 @@ export const demo: Provider = {
 
   async rewrite(_prompt, item, instructions) {
     const design = item.design ?? { style: "color" as const, photo: null, slides: [{ big: "", title: item.title, lines: [] }], cta: "" };
-    return { value: { ...item, design, caption: `${item.caption}\n\n(تعديل تجريبي: ${instructions})` } };
+    const reel = item.reel && { ...item.reel, why: `${item.reel.why} (تعديل تجريبي)` };
+    return { value: { ...item, design, reel, caption: `${item.caption}\n\n(تعديل تجريبي: ${instructions})` } };
   },
 };

@@ -4,5 +4,6 @@ import { requireAdmin } from "@/lib/session";
 
 export default async function Layout({ children }: { children: ReactNode }) {
   await requireAdmin();
-  return <Shell links={[["/studio", "العملاء"], ["/studio/packages", "الباقات والدفع"], ["/studio/library", "القوالب والموارد"], ["/studio/settings", "طريقة الشغل"]]}>{children}</Shell>;
+  return <Shell links={[{ href: "/studio", label: "العملاء", icon: "home", under: ["/studio/clients"] }, { href: "/studio/packages", label: "الباقات", icon: "price" },
+    { href: "/studio/library", label: "القوالب", icon: "library" }, { href: "/studio/settings", label: "طريقة الشغل", icon: "settings" }]}>{children}</Shell>;
 }

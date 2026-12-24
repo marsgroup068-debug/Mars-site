@@ -2,25 +2,29 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { isDemo } from "@/lib/ai";
 import { showDate } from "@/lib/dates";
-import { isPlan, type ShortPlan } from "@/lib/schemas";
+import { isFilm, isPlan, type ShortPlan } from "@/lib/schemas";
 import type { Item, Job, Media, Project, StrategyRow } from "@/lib/types";
 import { SignOut } from "./auth-forms";
 import { Deck } from "./deck";
 import { CopyPost, DesignView } from "./design-view";
 import type { BrandLook } from "./draw";
 import { KeepFresh } from "./forms";
-import { Nav } from "./nav";
+import { Nav, SectionTabs, type NavLink } from "./nav";
+import { ScriptView } from "./script-view";
 
 export function Brand() {
   return <Link href="/" className="brand"><img src="/mars-light.png" alt="Mars Business Solutions" width={564} height={146} /></Link>;
 }
-export async function Shell({ links, children }: { links: [string, string][]; children: ReactNode }) {
+export async function Shell({ links, tabs, children }: { links: NavLink[]; tabs?: [string, string][]; children: ReactNode }) {
   return (
-    <>
+    <div className="app">
       <header className="top"><Brand /><Nav links={links} /><SignOut /></header>
-      {(await isDemo()) && <p className="demo">وضع تجريبي: ردود الذكاء الاصطناعي هنا نصوص ثابتة للتجربة، مش ردود حقيقية.</p>}
-      <main className="page">{children}</main>
-    </>
+      <main className="page">
+        {(await isDemo()) && <p className="demo">وضع تجريبي: كلام الذكاء الاصطناعي هنا نصوص ثابتة، مش ردود حقيقية.</p>}
+        {tabs && <SectionTabs tabs={tabs} label="أقسام حسابي" />}
+        {children}
+      </main>
+    </div>
   );
 }
 
@@ -92,14 +96,13 @@ export const lookOf = (p: Project, media: Media[]): BrandLook => ({ name: p.brie
   logo: media.find((m) => m.kind === "logo")?.id, photos: media.filter((m) => m.kind === "photo").map(({ id, note }) => ({ id, note })) });
 /** A piece as it will be posted: the design, then the caption and hashtags. Filming notes follow for reels. */
 export function ItemBody({ item, brand }: { item: Item; brand: BrandLook }) {
-  const film = item.format === "ريل" || item.format === "ستوري", hashtags = item.hashtags.join(" ");
+  const film = isFilm(item.format), hashtags = item.hashtags.join(" ");
   return (
     <div className={`piece ${item.design ? "drawn" : ""}`}>
       {item.design && <DesignView design={item.design} format={item.format} brand={brand} title={item.title} />}
       <div className="words">
         <div><h4>الكابشن</h4><p className="pre">{item.caption}</p><p className="hash">{hashtags}</p><CopyPost text={`${item.caption}\n\n${hashtags}`} /></div>
-        {(film || !item.design) && <><div><h4>الهوك</h4><p>{item.hook}</p></div>
-          {item.script && <div><h4>السكريبت</h4><p className="pre">{item.script}</p></div>}
+        {(film || !item.design) && <><ScriptView item={item} />
           {item.design_brief && <div><h4>{film ? "توجيه المونتاج" : "توجيه التنفيذ"}</h4><p>{item.design_brief}</p></div>}</>}
         {item.shot_list.length > 0 && <div><h4>اللقطات</h4><ul>{item.shot_list.map((s, i) => <li key={i}>{s}</li>)}</ul></div>}
         {item.asset_url && <p><a href={item.asset_url} target="_blank" rel="noopener noreferrer">افتح الملف النهائي</a></p>}

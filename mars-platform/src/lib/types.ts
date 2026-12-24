@@ -1,8 +1,8 @@
-import type { Brief, ContentFields, Strategy } from "./schemas";
+import type { Brief, ContentFields, Reel, Strategy } from "./schemas";
 
 export type Project = {
   id: string; owner_id: string; status: "lead" | "active" | "paused"; package_name: string;
-  level: number; suggested_level: number | null; posts_per_month: number; reels_per_month: number; shoots_per_month: number; starts_on: string | null; colors: string[];
+  level: number; suggested_level: number | null; posts_per_month: number; reels_per_month: number; shoots_per_month: number; starts_on: string | null; colors: string[]; trends: string; trends_at: Date | null;
   brief: Brief; brief_completed_at: Date | null; created_at: Date;
 };
 export type Message = { id: string; role: "user" | "assistant"; content: string };
@@ -15,6 +15,7 @@ export type Item = ContentFields & {
   asset_url: string; client_note: string;
   status: "draft" | "client_review" | "changes_requested" | "approved" | "published";
 };
+export type ScriptVersion = { id: string; hook: string; reel: Reel | null; script: string; created_at: Date };
 export type Shoot = {
   id: string; project_id: string; starts_at: Date; location: string; notes: string; client_note: string;
   status: "proposed" | "confirmed" | "change_requested" | "done";

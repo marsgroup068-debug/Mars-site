@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 const config: NextConfig = {
   poweredByHeader: false,
   turbopack: { root: import.meta.dirname },
+  async redirects() { return [{ source: "/app/shoots", destination: "/app/scripts", permanent: true }]; },
   async headers() {
     return [{
       source: "/:path*",

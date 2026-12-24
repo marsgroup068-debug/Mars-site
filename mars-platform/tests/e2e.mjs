@@ -82,7 +82,7 @@ try {
   await press(client, "حوّلت المبلغ");
   await client.getByText("بنأكد الدفع").waitFor();
   await admin.goto(`${base}/studio`);
-  await admin.getByRole("link", { name: /كافيه زحل.*دفع باقة/ }).first().click();
+  await admin.getByRole("link", { name: /دفع باقة/ }).first().click();
   await press(admin, "الفلوس وصلت");
   await admin.locator(".title .tag", { hasText: "مشترك" }).waitFor();
 
@@ -101,12 +101,12 @@ try {
     for (const [i, slide] of (await client.locator(".slide").all()).entries()) await slide.screenshot({ path: `${process.env.SHOTS}/deck-${String(i + 1).padStart(2, "0")}.png` });
     await client.pdf({ path: `${process.env.SHOTS}/deck.pdf`, preferCSSPageSize: true, printBackground: true });
   }
-  await phone(client, "/app/plan"); if (process.env.SHOTS) { await client.setViewportSize({ width: 375, height: 780 }); await client.locator(".deck").screenshot({ path: `${process.env.SHOTS}/deck-phone.png`, scale: "css" }); await client.setViewportSize({ width: 1280, height: 860 }); }
+  await phone(client, "/app/plan", "07-plan-phone"); if (process.env.SHOTS) { await client.setViewportSize({ width: 375, height: 780 }); await client.locator(".deck").screenshot({ path: `${process.env.SHOTS}/deck-phone.png`, scale: "css" }); await client.setViewportSize({ width: 1280, height: 860 }); }
   await press(client, "اعتمد الخطة");
   await client.locator(".tag", { hasText: "معتمد" }).waitFor();
 
   await client.goto(`${base}/app/content`);
-  await client.locator(".items > details").nth(34).waitFor();
+  await client.locator(".wall li").nth(14).waitFor();
   // The client's own look, then the designs drawn with it
   await client.goto(`${base}/app/brand`);
   await client.getByLabel(/^ملف اللوجو/).setInputFiles("public/mars-dark.png"); await press(client, "ارفع اللوجو");
@@ -115,21 +115,44 @@ try {
   await client.getByText("اتحفظ.").waitFor();
   await client.getByLabel("الصورة", { exact: true }).setInputFiles(process.env.PHOTO ?? "public/mars-light.png"); await client.getByLabel("فيها إيه؟").fill("المكان من جوه"); await press(client, "ارفع الصورة");
   await client.locator(".photos li").waitFor(); await shot(client, "07-brand"); await phone(client, "/app/brand");
+  // Posts: a wall of designs, reviewed one at a time
   await client.goto(`${base}/app/content`);
-  const second = client.locator(".items > details").nth(1);
-  await second.locator("summary").first().click();
-  await second.getByLabel("صورة التصميم").selectOption({ label: "المكان من جوه" }); await press(second, "غيّر الصورة");
-  await second.getByText("التصميم اتغير.").waitFor();
-  const [file] = await Promise.all([client.waitForEvent("download"), second.getByRole("button", { name: /^نزّل/ }).click()]);
-  assert.match(file.suggestedFilename(), /\.png$/); if (process.env.SHOTS) await file.saveAs(`${process.env.SHOTS}/download.png`);
-  await shot(client, "07-content");
-  await second.getByText("محتاج تعديل", { exact: true }).click();
-  await second.getByLabel("إيه اللي تحب يتغير؟").fill("خليها أقصر");
-  await press(second.locator(".answer details"), "ابعت");
-  await client.locator(".items", { hasText: "تعديل تجريبي: خليها أقصر" }).waitFor();
-  await phone(client, "/app/content");
-  await press(client, "اعتمد الكل");
-  await client.locator(".items .tag", { hasText: "معتمد" }).nth(34).waitFor();
+  await client.locator(".wall li").nth(14).waitFor(); await shot(client, "07-posts"); await phone(client, "/app/content", "07-posts-phone"); await client.goto(`${base}/app/content`);
+  await client.getByRole("link", { name: "ابدأ المراجعة" }).click();
+  await client.getByLabel("صورة التصميم").selectOption({ label: "المكان من جوه" }); await press(client, "غيّر الصورة");
+  await client.getByText("التصميم اتغير.").waitFor();
+  const [file] = await Promise.all([client.waitForEvent("download"), client.getByRole("button", { name: /^نزّل/ }).click()]);
+  if (process.env.LANG?.includes("UTF-8")) assert.match(file.suggestedFilename(), /\.png$/);
+  await shot(client, "07-post"); await phone(client, new URL(client.url()).pathname, "07-post-phone");
+  await client.getByText("محتاج تعديل", { exact: true }).click();
+  await client.getByLabel("إيه اللي تحب يتغير؟").fill("خليها أقصر"); await press(client.locator(".answer details"), "ابعت");
+  await client.getByText("تعديل تجريبي: خليها أقصر").waitFor();
+  await press(client, "اعتمد"); await client.locator(".title .tag", { hasText: "معتمد" }).waitFor();
+  await client.goto(`${base}/app/content`); await press(client, "اعتمد الكل");
+  await client.locator(".wall .tag", { hasText: "معتمد" }).nth(14).waitFor();
+
+  // Scripts: read, swap the hook, edit by hand, bring the old one back, ask for a stronger one
+  await client.goto(`${base}/app/scripts`);
+  await client.locator(".lines-list li").nth(19).waitFor(); await shot(client, "08-scripts"); await phone(client, "/app/scripts", "08-scripts-phone"); await client.goto(`${base}/app/scripts`);
+  await client.locator(".circles a").first().click(); await client.getByText(/بنعرض سكريبتات دايرة/).waitFor();
+  assert.ok(await client.locator(".lines-list li").count() < 20, "a circle shows its own scripts only");
+  await client.goto(`${base}/app/scripts`); await client.getByRole("link", { name: "ابدأ المراجعة" }).click();
+  await client.locator(".script .cta").waitFor(); await shot(client, "08-script"); await phone(client, new URL(client.url()).pathname, "08-script-phone");
+  const old = await client.locator(".hook .line").textContent(), other = await client.locator(".others span").first().textContent();
+  await client.locator(".others").getByRole("button").first().click();
+  await client.locator(".hook .line", { hasText: other }).waitFor();
+  await press(client, "اعتمد"); await client.locator(".title .tag", { hasText: "معتمد" }).waitFor();
+  await client.getByText("عدّل السكريبت بإيدك").click();
+  await client.locator('.tools [name="hook"]').fill("هوك مكتوب بإيد العميل"); await press(client, "احفظ السكريبت");
+  await client.locator(".hook .line", { hasText: "هوك مكتوب بإيد العميل" }).waitFor();
+  await client.getByText(/النسخ القديمة \(2\)/).click(); await client.locator(".versions li", { hasText: old }).getByRole("button").click();
+  await client.locator(".hook .line", { hasText: old }).waitFor();
+  await press(client, "وضع التصوير"); await client.locator("dialog[open]").waitFor(); await shot(client, "08-film"); await press(client, "اقفل");
+  await client.getByText("اطلب نسخة أقوى").click(); await press(client, "اكتب نسخة جديدة");
+  await client.locator(".script .aim", { hasText: "تعديل تجريبي" }).waitFor();
+  await client.goto(`${base}/app/scripts`); await press(client, "اعتمد الكل");
+  await client.locator(".lines-list .tag", { hasText: "معتمد" }).nth(19).waitFor();
+  await client.goto(`${base}/app`); await shot(client, "09-home");
 
   await admin.goto(`${base}/studio`); await admin.getByRole("link", { name: /جلسة تصوير مطلوبة/ }).first().waitFor(); await shot(admin, "08-studio");
   await phone(admin, "/studio"); await admin.goto(`${base}/studio`);
@@ -139,7 +162,7 @@ try {
   await press(admin, "اقترح الميعاد على العميل");
   await admin.locator(".shoot").waitFor();
   await phone(admin, new URL(admin.url()).pathname + "?tab=overview");
-  await client.goto(`${base}/app/shoots`); await shot(client, "10-shoot");
+  await client.goto(`${base}/app/scripts`); await shot(client, "10-shoot");
   await press(client, "أكّد الميعاد");
   await client.locator(".tag", { hasText: "متأكد" }).waitFor();
 

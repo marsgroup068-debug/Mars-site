@@ -5,11 +5,12 @@ import { BrandKit } from "@/components/brand-kit";
 import type { BrandLook } from "@/components/draw";
 import { LEVELS, levelOf } from "@/lib/levels";
 import { BriefFields } from "@/components/brief-fields";
+import { ScriptFields } from "@/components/script-view";
 import { ActionForm } from "@/components/forms";
 import { Empty, ItemBody, ItemHead, lookOf, StrategyView, Tag, Working } from "@/components/ui";
 import { one, rows } from "@/lib/db";
 import { showDateTime } from "@/lib/dates";
-import { FORMATS, PLATFORMS } from "@/lib/schemas";
+import { FORMATS, isFilm, PLATFORMS } from "@/lib/schemas";
 import { requireAdmin } from "@/lib/session";
 import type { Channel, Item, Job, Project, Resource, Shoot } from "@/lib/types";
 import { money, pieces } from "@/lib/count";
@@ -28,13 +29,13 @@ export default async function Page({ params, searchParams }: PageProps<"/studio/
   const [owner, jobs] = await Promise.all([one<{ name: string; email: string }>(`select name, email from "user" where id = $1`, [p.owner_id]), latestJobs(p.id)]);
   return (
     <>
-      <p><Link href="/studio">كل العملاء</Link></p>
+      <p className="back"><Link href="/studio">كل العملاء</Link></p>
       <div className="title"><h1>{p.brief.business_name || owner!.name}</h1><Tag status={p.status} /></div>
       <p className="sub">{owner!.name}، <bdi>{owner!.email}</bdi></p>
       <nav className="tabs" aria-label="أقسام العميل">{TABS.map(([k, label]) => <Link key={k} href={`?tab=${k}`} aria-current={k === tab ? "page" : undefined}>{label}</Link>)}</nav>
       {tab === "overview" && <Overview p={p} />}
       {tab === "plan" && <Plan p={p} jobs={jobs} />}
-      {tab === "content" && <Content p={p} jobs={jobs} />}
+      {tab === "content" && <Content p={p} jobs={jobs} only={(await searchParams).only} />}
       {tab === "brand" && <BrandKit media={await getMedia(p.id)} colors={p.colors} add={act.addMedia} remove={act.removeMedia} save={act.saveColors} project={p.id} />}
       {tab === "shoots" && <Shoots p={p} />}
     </>
@@ -138,7 +139,7 @@ async function Plan({ p, jobs }: { p: Project; jobs: Job[] }) {
   );
 }
 
-async function Content({ p, jobs }: { p: Project; jobs: Job[] }) {
+async function Content({ p, jobs, only }: { p: Project; jobs: Job[]; only?: string | string[] }) {
   const [media, items, s, resources] = await Promise.all([getMedia(p.id), getItems(p.id), latestStrategy(p.id), rows<Resource>("select * from resources where project_id is null or project_id = $1 order by kind, title", [p.id])]);
   const busy = jobs.some((j) => j.kind === "content" && j.status === "running");
   const next = [1, 2, 3].find((m) => !items.some((i) => i.month === m));
@@ -151,8 +152,9 @@ async function Content({ p, jobs }: { p: Project; jobs: Job[] }) {
         {next && <ActionForm action={act.generateContent} submit={`جهز محتوى الشهر ${next}`} tone={drafts ? "quiet" : "primary"}><Id p={p} /><input type="hidden" name="month" value={next} /></ActionForm>}
       </div>}
       {resources.length > 0 && items.length > 0 && <details><summary>القوالب والموارد ({resources.length})</summary><ul>{resources.map((r) => <li key={r.id}><a href={r.url} target="_blank" rel="noopener noreferrer">{r.title}</a> {r.notes}</li>)}</ul></details>}
+      {items.length > 0 && <nav className="chips" aria-label="النوع">{[["", "الكل"], ["posts", "البوستات"], ["scripts", "السكريبتات"]].map(([k, label]) => <Link key={k} href={`?tab=content${k && `&only=${k}`}`} aria-current={(only ?? "") === k ? "true" : undefined}>{label}</Link>)}</nav>}
       {[1, 2, 3].map((m) => {
-        const list = items.filter((i) => i.month === m);
+        const list = items.filter((i) => i.month === m && (only === "scripts" ? isFilm(i.format) : only === "posts" ? !isFilm(i.format) : true));
         return list.length > 0 && <section key={m}><h2>الشهر {m}</h2><div className="items">{list.map((i) => <Piece key={i.id} p={p} i={i} brand={lookOf(p, media)} job={jobs.find((j) => j.lock_key === `rewrite:${i.id}`)} />)}</div></section>;
       })}
     </>
@@ -177,8 +179,7 @@ function Piece({ p, i, brand, job }: { p: Project; i: Item; brand: BrandLook; jo
             <label>المنصة<select name="platform" defaultValue={i.platform}>{PLATFORMS.map((x) => <option key={x}>{x}</option>)}</select></label>
             <label>النوع<select name="format" defaultValue={i.format}>{FORMATS.map((x) => <option key={x}>{x}</option>)}</select></label>
             <label>المحور<input name="pillar" defaultValue={i.pillar} /></label>
-            <label>الهوك<textarea name="hook" rows={2} defaultValue={i.hook} /></label>
-            <label>السكريبت<textarea name="script" rows={8} defaultValue={i.script} /></label>
+            {isFilm(i.format) ? <fieldset><legend>السكريبت</legend><ScriptFields item={i} /></fieldset> : <label>الهوك<textarea name="hook" rows={2} defaultValue={i.hook} /></label>}
             <label>الكابشن<textarea name="caption" rows={5} defaultValue={i.caption} /></label>
             <label>الهاشتاجات<input name="hashtags" defaultValue={i.hashtags.join(" ")} /></label>
             <DesignFields design={i.design} brand={brand} />

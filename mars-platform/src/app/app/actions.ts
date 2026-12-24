@@ -1,5 +1,5 @@
 "use server";
-import { field, link, perform, picture, uuid, type ActionState } from "@/lib/actions";
+import { field, link, perform, picture, reelFrom, uuid, type ActionState } from "@/lib/actions";
 import { run, one } from "@/lib/db";
 import { BRIEF_FIELDS, PLATFORMS, type Brief } from "@/lib/schemas";
 import { requireClient } from "@/lib/session";
@@ -45,7 +45,8 @@ export async function answerPlan(_: ActionState, form: FormData) {
 }
 export async function answerContent(_: ActionState, form: FormData) {
   const { project } = await requireClient();
-  return perform(() => flow.answerItems(project.id, form.get("id") ? uuid(form) : undefined, form.get("approve") === "yes", field(form, "note")), "وصلنا ردك.");
+  const part = field(form, "part"), yes = form.get("approve") === "yes";
+  return perform(() => flow.answerItems(project.id, form.get("id") ? uuid(form) : undefined, yes, field(form, "note"), part ? part === "scripts" : undefined), yes ? "اعتمدته." : "وصلنا ردك.");
 }
 export async function answerShoot(_: ActionState, form: FormData) {
   const { project } = await requireClient();
@@ -84,4 +85,20 @@ export async function saveColors(_: ActionState, form: FormData) {
 export async function setPhoto(_: ActionState, form: FormData) {
   const { project } = await requireClient();
   return perform(() => flow.setPhoto(uuid(form), project.id, field(form, "photo") ? uuid(form, "photo") : null), "التصميم اتغير.");
+}
+export async function saveScript(_: ActionState, form: FormData) {
+  const { project } = await requireClient();
+  return perform(() => flow.saveScript(uuid(form), project.id, field(form, "hook", 500), reelFrom(form)), "السكريبت اتحفظ.");
+}
+export async function changeHook(_: ActionState, form: FormData) {
+  const { project } = await requireClient();
+  return perform(() => flow.pickHook(uuid(form), project.id, Number(field(form, "index"))), "الهوك اتغير.");
+}
+export async function restoreScript(_: ActionState, form: FormData) {
+  const { project } = await requireClient();
+  return perform(() => flow.restoreScript(uuid(form), project.id, uuid(form, "version")), "النسخة رجعت.");
+}
+export async function renewScript(_: ActionState, form: FormData) {
+  const { project } = await requireClient();
+  return perform(() => flow.renewScript(uuid(form), project.id, field(form, "note", 3000)), "بدأنا نكتب.");
 }

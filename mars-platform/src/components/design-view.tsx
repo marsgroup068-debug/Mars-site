@@ -5,19 +5,19 @@ import type { Design } from "@/lib/schemas";
 import { draw, sizeOf, type BrandLook } from "./draw";
 
 /** The finished design, drawn when it scrolls into view. */
-export function DesignView({ design, format, brand, title }: { design: Design; format: string; brand: BrandLook; title: string }) {
+export function DesignView({ design, format, brand, title, thumb }: { design: Design; format: string; brand: BrandLook; title: string; thumb?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null), [at, setAt] = useState(0), [state, setState] = useState("");
   const total = design.slides.length, index = Math.min(at, total - 1), [w, h] = sizeOf(format);
   const look = JSON.stringify([design, brand]);
   useEffect(() => {
     const el = canvas.current;
     if (!el) return;
-    const seen = new IntersectionObserver(([e]) => { if (e!.isIntersecting) { seen.disconnect(); void draw(el, design, format, brand, index, 0.6); } }, { rootMargin: "200px" });
+    const seen = new IntersectionObserver(([e]) => { if (e!.isIntersecting) { seen.disconnect(); void draw(el, design, format, brand, index, thumb ? 0.45 : 0.6); } }, { rootMargin: "200px" });
     seen.observe(el);
     return () => seen.disconnect();
     // The same design arrives as a new object on every refresh, so its content is compared instead.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [look, format, index]);
+  }, [look, format, index, thumb]);
   async function download() {
     setState("لحظة...");
     try {
@@ -35,6 +35,7 @@ export function DesignView({ design, format, brand, title }: { design: Design; f
     } catch { setState("التصميم ما نزلش. جرب تاني."); }
   }
   const alt = design.slides[index]!;
+  if (thumb) return <canvas className="thumb" ref={canvas} width={w * 0.45} height={h * 0.45} aria-hidden />;
   return (
     <figure className="design">
       <canvas ref={canvas} width={w * 0.6} height={h * 0.6} role="img" aria-label={[alt.big, alt.title, ...alt.lines].filter(Boolean).join("، ")} />
@@ -45,7 +46,7 @@ export function DesignView({ design, format, brand, title }: { design: Design; f
   );
 }
 
-export function CopyPost({ text }: { text: string }) {
+export function CopyPost({ text, label = "انسخ الكابشن والهاشتاجات" }: { text: string; label?: string }) {
   const [said, say] = useState("");
-  return <button type="button" className="btn quiet" onClick={() => navigator.clipboard.writeText(text).then(() => say("اتنسخ"), () => say("ما اتنسخش، انسخه بإيدك"))}><span role="status">{said || "انسخ الكابشن والهاشتاجات"}</span></button>;
+  return <button type="button" className="btn quiet" onClick={() => navigator.clipboard.writeText(text).then(() => say("اتنسخ"), () => say("ما اتنسخش، انسخه بإيدك"))}><span role="status">{said || label}</span></button>;
 }
