@@ -53,7 +53,7 @@ try {
 
 
   // The company site: every page opens and fits a phone, and an enquiry reaches the studio
-  const guest = await browser.newPage({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2 });
+  const guest = await browser.newPage({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2, reducedMotion: "reduce" });
   guest.on("console", (m) => m.type() === "error" && !m.text().includes("404") && problems.push(`${guest.url()}: ${m.text()}`)); guest.on("pageerror", (e) => problems.push(`${guest.url()}: ${e}`));
   const whole = async (name) => process.env.SHOTS && guest.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true, scale: "css" });
   for (const [path, name] of [["/", "home"], ["/services", "services"], ["/services/systems", "service"], ["/services/filming", "service-film"], ["/work", "work"], ["/ai", "ai"], ["/about", "about"], ["/contact", "contact"]]) {
@@ -67,6 +67,13 @@ try {
     if (await guest.evaluate(() => document.documentElement.scrollWidth - innerWidth) > 0) problems.push(`${path}: wider than a tablet`);
     await phone(guest, path); await guest.setViewportSize({ width: 375, height: 780 }); await whole(`site-${name}-phone`);
   }
+  // With motion on, everything has arrived by the end of the page
+  const mover = await browser.newPage({ viewport: { width: 1280, height: 860 } }); mover.on("pageerror", (e) => problems.push(`motion: ${e}`)); await mover.goto(base);
+  await mover.waitForFunction(() => document.querySelectorAll("[data-wait]").length > 5);
+  for (let i = 0; i < 40 && await mover.evaluate(() => scrollY + innerHeight < document.documentElement.scrollHeight - 2); i++) { await mover.evaluate(() => scrollBy(0, 600)); await mover.waitForTimeout(120); }
+  await mover.waitForFunction(() => !document.querySelector("[data-wait]")); await mover.waitForTimeout(1500);
+  assert.deepEqual(await mover.locator("[data-count]").allTextContents(), ["18", "13", "8", "4"]);
+  await mover.locator(".foot").getByRole("link", { name: "مين إحنا" }).click(); await mover.waitForURL("**/about"); await mover.waitForFunction(() => scrollY < 5); await mover.close();
   await guest.goto(base); await guest.getByRole("button", { name: "القايمة" }).click(); await shot(guest, "site-menu");
   await guest.getByRole("navigation", { name: "الموقع" }).getByRole("link", { name: "الخدمات" }).click(); await guest.waitForURL("**/services");
   await guest.setViewportSize({ width: 1280, height: 860 });

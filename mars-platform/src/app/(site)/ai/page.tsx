@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AiDemo } from "@/components/site-forms";
 import { counts, money, PERIODS, reelsCount } from "@/lib/count";
 import { LEVELS } from "@/lib/levels";
 import { getUser } from "@/lib/session";
@@ -18,8 +19,8 @@ export default async function Page() {
   const alone = packs[0] && packs[0].price / packs[0].reels;
   return (
     <>
-      <section className="dark open world"><div className="planet" aria-hidden />
-        <div><h1>محتوى الشهر كله، بسعر اشتراك</h1><p>الذكاء الاصطناعي بيسمعك، ويكتب خطة 90 يوم وسكريبتاتها وتصميماتها، ويرد عليك طول الطريق. ولو محتاج تصوير، فريق مارس ينزل لك.</p>{start}</div></section>
+      <section className="dark head pair">
+        <div><h1><span>محتوى الشهر كله،</span> <span>بسعر اشتراك</span></h1><p>الذكاء الاصطناعي بيسمعك، ويكتب خطة 90 يوم وسكريبتاتها وتصميماتها، ويرد عليك طول الطريق. ولو محتاج تصوير، فريق مارس ينزل لك.</p>{start}</div><AiDemo /></section>
       <section className="band"><h2>الاشتراك بيمشي إزاي</h2><ol className="steps five">{STEPS.map(([t, d]) => <li key={t}><h3>{t}</h3><p>{d}</p></li>)}</ol></section>
       <section className="band paper"><h2>اختار حسب مرحلتك</h2>
         <ul className="plans">{LEVELS.map((l) => { const p = packages.find((x) => x.level === l.level); return (
@@ -35,7 +36,7 @@ export default async function Page() {
           <h4>الكابشن</h4><p>دقيقتين زيادة، وطعم تاني خالص. تحب قهوتك إزاي؟</p>
           <h4>اللقطات</h4><p>المطحنة من قريب، إيد الباريستا وهي بتصب، أول رشفة.</p></div></section>
       <section className="band split"><h2>أسئلة بتتسأل</h2><div className="faq">{FAQ.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div></section>
-      <section className="band manifesto"><div><h2>جلسة التعارف مجانا</h2><p>احكي عن نشاطك الأول، وبعدها قرر.</p><Link className="btn ink big" href={user ? "/app" : "/signup"}>{user ? "افتح حسابك" : "ابدأ دلوقتي"}</Link></div></section>
+      <section className="inset"><div className="manifesto"><div><h2>جلسة التعارف مجانا</h2><p>احكي عن نشاطك الأول، وبعدها قرر.</p><Link className="btn ink big" href={user ? "/app" : "/signup"}>{user ? "افتح حسابك" : "ابدأ دلوقتي"}</Link></div></div></section>
     </>
   );
 }

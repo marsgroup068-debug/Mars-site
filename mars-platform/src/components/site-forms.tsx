@@ -54,3 +54,29 @@ export function SiteNav() {
     </>
   );
 }
+
+const CHAT = [["ai", "بتبيع إيه، ومتوسط الطلب كام؟"], ["me", "قهوة مختصة، حوالي 120 جنيه"], ["ai", "ومين أكتر ناس بتيجيلك؟"], ["me", "شغالين من مكاتب قريبة، الصبح"]];
+const MONTHS = [["الشهر الأول", "نعرّف الناس بيك"], ["الشهر التاني", "نقنع اللي عرفك"], ["الشهر التالت", "نبيع ونرجّع العميل"]];
+const VIEWS = ["بيسألك", "بيكتب الخطة", "بيسلّم المحتوى"];
+/** A worked example of the subscription. It moves on by itself until the visitor picks a step. */
+export function AiDemo() {
+  const [at, setAt] = useState(0), [auto, setAuto] = useState(false), box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const seen = new IntersectionObserver(([e]) => setAuto((a) => e!.isIntersecting && (a || !box.current?.dataset.held)), { threshold: .4 });
+    seen.observe(box.current!); return () => seen.disconnect();
+  }, []);
+  useEffect(() => { if (!auto) return; const t = setTimeout(() => setAt((at + 1) % 3), 5200); return () => clearTimeout(t); }, [auto, at]);
+  const hold = () => { box.current!.dataset.held = "1"; setAuto(false); };
+  return (
+    <div className="demo" ref={box} onPointerEnter={hold} onFocus={hold}>
+      <div className="demo-tabs" role="group" aria-label="خطوات الاشتراك">{VIEWS.map((v, i) => <button key={v} type="button" aria-pressed={i === at} data-auto={(auto && i === at) || undefined} onClick={() => { hold(); setAt(i); }}>{v}</button>)}</div>
+      <div className="demo-view" key={at}>
+        {at === 0 && <ul className="demo-chat">{CHAT.map(([who, t]) => <li key={t} data-who={who}>{t}</li>)}</ul>}
+        {at === 1 && <ul className="demo-plan">{MONTHS.map(([m, t]) => <li key={m}><b>{m}</b><span>{t}</span><i aria-hidden><i /><i /><i /><i /></i></li>)}</ul>}
+        {at === 2 && <div className="demo-piece"><b>ليه قهوتنا بتتأخر دقيقتين</b><p>الهوك: &quot;لو مستعجل، القهوة دي مش ليك.&quot;</p><p>لقطة قريبة على المطحنة، وبعدها الصب البطيء والعداد على الشاشة.</p><p>#قهوة_مختصة #كافيه</p><span>اتعتمد، وهينزل في ميعاده</span></div>}
+      </div>
+      <small>مثال توضيحي لكافيه</small>
+    </div>
+  );
+}

@@ -8,10 +8,10 @@ const PLAN = [["التشخيص", "تحليل المنافسين ونقاط ال�
 export default function Page() {
   return (
     <>
-      <section className="founder dark lead-in"><img src="/founder.webp" alt="المهندس مارتن فريد، مؤسس Mars Business Solutions" width={900} height={900} />
+      <section className="founder dark lead-in"><img className="photo" src="/founder.webp" alt="المهندس مارتن فريد، مؤسس Mars Business Solutions" width={900} height={900} />
         <div><h1>كل بيزنس ياخد اللي محتاجه، وبس</h1><p>دي الفكرة اللي المهندس مارتن فريد أسس عليها <bdi>Mars Business Solutions</bdi>. وراها خبرة 4 سنين في المجال، و18 براند.</p></div></section>
       <section className="band"><h2>قواعدنا في أي خطة</h2><dl className="rules">{RULES.map(([t, d]) => <div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}</dl></section>
-      <section className="band manifesto"><Mark /><div><h2>شركاء، مش منفذين</h2><p>بنسمع، بنفهم، بنقترح، وبنمشي معاك خطوة بخطوة. ولو في حاجة مش محتاجها، هنقولك وفّرها.</p></div></section>
+      <section className="inset"><div className="manifesto"><Mark /><div><h2>شركاء، مش منفذين</h2><p>بنسمع، بنفهم، بنقترح، وبنمشي معاك خطوة بخطوة. ولو في حاجة مش محتاجها، هنقولك وفّرها.</p></div></div></section>
       <section className="band"><h2>أسس الخطة التسويقية</h2><p className="lead">ست خطوات بالترتيب، وكل خطوة مبنية على اللي قبلها.</p><ol className="steps three">{PLAN.map(([t, d]) => <li key={t}><h3>{t}</h3><p>{d}</p></li>)}</ol></section>
       <Consult />
     </>

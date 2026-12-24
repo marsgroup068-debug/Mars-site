@@ -3,6 +3,7 @@ import "./site.css";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ContactLinks } from "@/components/site";
+import { Motion } from "@/components/motion";
 import { SiteNav } from "@/components/site-forms";
 import { Brand } from "@/components/ui";
 import { SERVICES } from "@/lib/services";
@@ -16,7 +17,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
   return (
     <div className="site">
       <a className="skip" href="#main">روح للمحتوى</a>
-      <header className="masthead"><Brand /><SiteNav /></header>
+      <header className="masthead"><Brand /><SiteNav /></header><Motion />
       <main id="main">{children}</main>
       <footer className="foot dark">
         <div><Brand /><p>شغل على مقاس البيزنس بتاعك.</p><ContactLinks /></div>
