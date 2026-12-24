@@ -36,7 +36,7 @@ onRefresh(() => route(false));
 addEventListener("hashchange", () => { scrollTo(0, 0); route(true); });
 $("menu").onclick = () => $("menu").setAttribute("aria-expanded", String($("nav").classList.toggle("open")));
 
-function show(view) { $("login-view").hidden = view !== "login"; $("app").hidden = view !== "app"; }
+function show(view) { clearTimeout(window.bootTimer); $("boot").hidden = true; $("login-view").hidden = view !== "login"; $("app").hidden = view !== "app"; }
 function signedOut() { S.me = null; S.perms = {}; turn++; resetPeople(); $("page").replaceChildren(); $("nav").replaceChildren(); if ($("dlg").open) $("dlg").close(); show("login"); }
 async function enter() {
   const { data: { user } } = await sb.auth.getUser(); if (!user) return false;
@@ -62,4 +62,6 @@ $("login").onsubmit = async (e) => {
     if (await enter()) $("password").value = ""; else setError("الحساب غير مفعّل. تواصل مع المالك.");
   } catch (x) { console.error(x); setError("تعذر الاتصال بالخادم. تحقق من الإنترنت وحاول مرة أخرى."); } finally { b.disabled = false; b.textContent = "دخول"; }
 };
-sb.auth.getSession().then(async ({ data }) => { try { if (!data.session || !(await enter())) show("login"); } catch (x) { show("login"); setError(x.message); } });
+const slow = new Promise((_, no) => setTimeout(() => no(new Error("السيرفر اتأخر في الرد. حاول تسجل الدخول تاني.")), 9000));
+Promise.race([sb.auth.getSession().then(({ data }) => !!data.session && enter()), slow])
+  .then((ok) => { if (!ok) show("login"); }).catch((x) => { if (!S.me) { show("login"); setError(x.message); } });

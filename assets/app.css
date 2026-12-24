@@ -1,3 +1,9 @@
+@font-face { font-family: "IBM Plex Sans Arabic"; font-weight: 400; font-display: swap; src: url(fonts/plex-arabic-400.woff2) format("woff2"); unicode-range: U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC; }
+@font-face { font-family: "IBM Plex Sans Arabic"; font-weight: 400; font-display: swap; src: url(fonts/plex-latin-400.woff2) format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+2000-200B,U+2012-206F,U+20AC,U+2122,U+2190-2193,U+2212; }
+@font-face { font-family: "IBM Plex Sans Arabic"; font-weight: 500; font-display: swap; src: url(fonts/plex-arabic-500.woff2) format("woff2"); unicode-range: U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC; }
+@font-face { font-family: "IBM Plex Sans Arabic"; font-weight: 500; font-display: swap; src: url(fonts/plex-latin-500.woff2) format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+2000-200B,U+2012-206F,U+20AC,U+2122,U+2190-2193,U+2212; }
+@font-face { font-family: "IBM Plex Sans Arabic"; font-weight: 700; font-display: swap; src: url(fonts/plex-arabic-700.woff2) format("woff2"); unicode-range: U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC; }
+@font-face { font-family: "IBM Plex Sans Arabic"; font-weight: 700; font-display: swap; src: url(fonts/plex-latin-700.woff2) format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+2000-200B,U+2012-206F,U+20AC,U+2122,U+2190-2193,U+2212; }
 :root { color-scheme: dark; --bg:#000; --panel:#121212; --raise:#1c1c1c; --line:#2c2c2c; --ink:#fff; --muted:#a6a6a6;
   --red:#e10600; --red-deep:#7d0300; --in:#338ced; --out:#e76624; --good:#3ecf6b; --warn:#f0b429; --bad:#ff7b73; }
 * { box-sizing: border-box; min-width: 0; }
@@ -10,6 +16,7 @@ a { color: inherit; }
 button, input, select, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
+#boot { min-height: 100%; display: grid; place-content: center; gap: 16px; text-align: center; padding: 22px; color: var(--muted); }
 /* login: the planet from the original page */
 #login-view { height: 100%; display: grid; place-items: center; overflow: hidden; padding: 22px; }
 .scene { --s: min(78vmin, 560px); position: fixed; width: var(--s); height: var(--s); left: calc(var(--s) * -.3); bottom: calc(var(--s) * -.32);
