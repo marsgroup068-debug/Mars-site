@@ -408,10 +408,10 @@ test("filming is booked apart: paid reels go to the first approved scripts, and 
 test("a visitor's enquiry is checked, kept, and can't be repeated endlessly", async () => {
   await run("delete from leads");
   const ask = { name: "سارة", phone: "٠١٠٠ ٠٠٠ ٠٠٠١", business: "كافيه", need: "ads", message: "" };
-  await rejects(site.addLead({ ...ask, name: "" }), /اسمك/);
+  await rejects(site.addLead({ ...ask, name: "" }), /الاسم/);
   for (const phone of ["123", "abc01000000001", ""]) await rejects(site.addLead({ ...ask, phone }), /رقم/);
   await site.addLead(ask); await site.addLead({ ...ask, need: "something-else" }); await site.addLead(ask);
-  await rejects(site.addLead(ask), /وصلنا قبل كده/);
+  await rejects(site.addLead(ask), /سبق أن استلمنا/);
   const leads = await site.getLeads();
   assert.deepEqual(leads.map((l) => l.phone), Array(3).fill("01000000001"));
   assert.deepEqual(leads.map((l) => l.need).sort(), ["", "ads", "ads"], "only needs from the form are kept");

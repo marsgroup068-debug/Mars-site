@@ -15,7 +15,7 @@ const latin = (s: string) => s.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0)
 /** Keeps the digits, and a leading + if there was one. */
 export function phoneNumber(v: string): string {
   const s = latin(v).trim(), digits = s.replace(/\D/g, "");
-  if (digits.length < 8 || digits.length > 15 || /[^\d\s()+.-]/.test(s)) throw new RuleError("رقم الموبايل مش صحيح.");
+  if (digits.length < 8 || digits.length > 15 || /[^\d\s()+.-]/.test(s)) throw new RuleError("رقم الهاتف غير صحيح.");
   return (s.startsWith("+") ? "+" : "") + digits;
 }
 /** Egyptian mobile numbers are written without the country code, which WhatsApp needs. */
@@ -27,11 +27,11 @@ export function whatsappLink(phone: string, text = "") {
 // ---------- Enquiries ----------
 
 export async function addLead(x: { name: string; phone: string; business: string; need: string; message: string }) {
-  if (!x.name) throw new RuleError("اكتب اسمك.");
+  if (!x.name) throw new RuleError("يرجى كتابة الاسم.");
   const phone = phoneNumber(x.phone);
   const recent = (await one<{ mine: number; all: number }>("select count(*) filter (where phone = $1)::int as mine, count(*)::int as all from leads where created_at > now() - interval '1 hour'", [phone]))!;
-  if (recent.mine >= 3) throw new RuleError("طلبك وصلنا قبل كده، وهنكلمك.");
-  if (recent.all >= 100) throw new RuleError("فيه زحمة دلوقتي. جرب تاني بعد شوية.");
+  if (recent.mine >= 3) throw new RuleError("سبق أن استلمنا طلبك، وسنتواصل معك.");
+  if (recent.all >= 100) throw new RuleError("عدد الطلبات كبير حاليًا. يرجى المحاولة بعد قليل.");
   await run("insert into leads (name, phone, business, need, message) values ($1, $2, $3, $4, $5)", [x.name, phone, x.business, needName(x.need) ? x.need : "", x.message]);
 }
 export const getLeads = () => rows<Lead>("select * from leads order by status = 'closed', created_at desc limit 300");

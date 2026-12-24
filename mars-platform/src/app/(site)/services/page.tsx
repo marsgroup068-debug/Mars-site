@@ -3,14 +3,14 @@ import Link from "next/link";
 import { Consult, ServiceCards } from "@/components/site";
 import { Diagnose } from "@/components/site-forms";
 
-export const metadata: Metadata = { title: "الخدمات", description: "إدارة سوشيال ميديا، كتابة محتوى، تصوير، مونتاج، إعلانات ممولة، تصميم، مواقع وتطبيقات، وسيستم إدارة." };
+export const metadata: Metadata = { title: "الخدمات", description: "إدارة المنصات الاجتماعية، وصناعة المحتوى، والإنتاج، والمونتاج، والإعلانات الممولة، والهوية البصرية، والمواقع والتطبيقات، وأنظمة الإدارة." };
 export default function Page() {
   return (
     <>
-      <section className="dark head"><h1>كل اللي بيكبّر البيزنس، تحت سقف واحد</h1><p>خد خدمة واحدة أو التمانية. إحنا بنرشّح، وإنت بتقرر.</p></section>
+      <section className="dark head"><h1>منظومة متكاملة لنمو علامتك</h1><p>ثمانية تخصصات يقودها فريق واحد. اختر ما تحتاجه اليوم، وأضف إليه حين يتوسع عملك.</p></section>
       <section className="band"><ServiceCards as="h2" /></section>
-      <section className="band paper"><h2>مش عارف تبدأ بإيه؟</h2><p className="lead">اختار أقرب وضع ليك.</p><Diagnose /></section>
-      <section className="band split"><h2>ولو عايز توفّر</h2><div><p className="lead">اشتراك الذكاء الاصطناعي بيكتب الخطة والسكريبتات والتصميمات بسعر شهري ثابت، والتصوير تحجزه وقت ما تحتاجه.</p><Link className="btn quiet big" href="/ai">شوف الاشتراك</Link></div></section>
+      <section className="band paper"><h2>من أين نبدأ؟</h2><p className="lead">اختر الوصف الأقرب إلى وضعك الحالي، لتطّلع على توصيتنا الأولية.</p><Diagnose /></section>
+      <section className="band split"><h2>حضور منتظم بتكلفة أقل</h2><div><p className="lead">يتولى اشتراك الذكاء الاصطناعي إعداد الخطة والسيناريوهات والتصاميم بسعر ثابت، ويبقى التصوير متاحًا بالحجز متى احتجت إليه.</p><Link className="btn quiet big" href="/ai">اكتشف الاشتراك</Link></div></section>
       <Consult need="unsure" />
     </>
   );

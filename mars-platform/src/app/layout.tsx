@@ -5,7 +5,7 @@ import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
-const description = "سوشيال ميديا، تصوير ومونتاج، إعلانات، مواقع وتطبيقات وسيستم، واشتراك محتوى بالذكاء الاصطناعي. شغل على مقاس البيزنس بتاعك.";
+const description = "شركة تسويق متكاملة: استراتيجية ومحتوى وإنتاج وإعلانات ومواقع وأنظمة إدارة، واشتراك شهري بالذكاء الاصطناعي. تسويق يُفصَّل على مقاس أعمالك.";
 // Read when a page is asked for, because the address isn't known while building.
 export const generateMetadata = (): Metadata => ({
   metadataBase: new URL(process.env.BETTER_AUTH_URL ?? "http://localhost:3000"),

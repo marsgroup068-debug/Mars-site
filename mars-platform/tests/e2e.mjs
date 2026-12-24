@@ -56,7 +56,7 @@ try {
   const guest = await browser.newPage({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2, reducedMotion: "reduce" });
   guest.on("console", (m) => m.type() === "error" && !m.text().includes("404") && problems.push(`${guest.url()}: ${m.text()}`)); guest.on("pageerror", (e) => problems.push(`${guest.url()}: ${e}`));
   const whole = async (name) => process.env.SHOTS && guest.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true, scale: "css" });
-  for (const [path, name] of [["/", "home"], ["/services", "services"], ["/services/systems", "service"], ["/services/filming", "service-film"], ["/work", "work"], ["/ai", "ai"], ["/about", "about"], ["/contact", "contact"]]) {
+  for (const [path, name] of [["/", "home"], ["/services", "services"], ["/services/systems", "service"], ["/services/filming", "service-film"], ["/work", "work"], ["/ai", "ai"], ["/about", "about"], ["/founder", "founder"], ["/contact", "contact"]]) {
     await guest.setViewportSize({ width: 1280, height: 860 });
     assert.equal((await guest.goto(base + path)).status(), 200, path);
     assert.equal(await guest.locator("h1").count(), 1, `${path} has one main heading`);
@@ -65,25 +65,29 @@ try {
     await whole(`site-${name}`);
     await guest.setViewportSize({ width: 768, height: 900 });
     if (await guest.evaluate(() => document.documentElement.scrollWidth - innerWidth) > 0) problems.push(`${path}: wider than a tablet`);
-    await phone(guest, path); await guest.setViewportSize({ width: 375, height: 780 }); await whole(`site-${name}-phone`);
+    await phone(guest, path);
+    // Text cut off inside a section that hides its overflow doesn't widen the page, so it is looked for on its own
+    const cut = await guest.evaluate(() => [...document.querySelectorAll("main :is(h1, h2, h3, p, dd, li > a)")].filter((e) => !e.closest("[aria-hidden=true]") && e.getClientRects().length && (e.getBoundingClientRect().left < -1 || e.getBoundingClientRect().right > innerWidth + 1)).map((e) => e.textContent.slice(0, 40)));
+    if (cut.length) problems.push(`${path}: cut off on a phone: ${cut.join(" | ")}`);
+    await guest.setViewportSize({ width: 375, height: 780 }); await whole(`site-${name}-phone`);
   }
   // With motion on, everything has arrived by the end of the page
   const mover = await browser.newPage({ viewport: { width: 1280, height: 860 } }); mover.on("pageerror", (e) => problems.push(`motion: ${e}`)); await mover.goto(base);
   await mover.waitForFunction(() => document.querySelectorAll("[data-wait]").length > 5);
-  for (let i = 0; i < 40 && await mover.evaluate(() => scrollY + innerHeight < document.documentElement.scrollHeight - 2); i++) { await mover.evaluate(() => scrollBy(0, 600)); await mover.waitForTimeout(120); }
+  for (let i = 0; i < 60 && await mover.evaluate(() => scrollY + innerHeight < document.documentElement.scrollHeight - 2); i++) { await mover.evaluate(() => scrollBy(0, 600)); await mover.waitForTimeout(120); }
   await mover.waitForFunction(() => !document.querySelector("[data-wait]")); await mover.waitForTimeout(1500);
   assert.deepEqual(await mover.locator("[data-count]").allTextContents(), ["18", "13", "8", "4"]);
-  await mover.locator(".foot").getByRole("link", { name: "مين إحنا" }).click(); await mover.waitForURL("**/about"); await mover.waitForFunction(() => scrollY < 5); await mover.close();
-  await guest.goto(base); await guest.getByRole("button", { name: "القايمة" }).click(); await shot(guest, "site-menu");
+  await mover.locator(".foot").getByRole("link", { name: "عن الشركة" }).click(); await mover.waitForURL("**/about"); await mover.waitForFunction(() => scrollY < 5); await mover.close();
+  await guest.goto(base); await guest.getByRole("button", { name: "القائمة" }).click(); await shot(guest, "site-menu");
   await guest.getByRole("navigation", { name: "الموقع" }).getByRole("link", { name: "الخدمات" }).click(); await guest.waitForURL("**/services");
   await guest.setViewportSize({ width: 1280, height: 860 });
-  await guest.goto(base); await guest.getByRole("button", { name: "الشغل كبر والمتابعة بتضيع" }).click();
-  await guest.locator(".advice").getByRole("link", { name: "سيستم إدارة" }).click(); await guest.waitForURL("**/services/systems");
-  await guest.getByRole("link", { name: "اسأل عن الخدمة" }).click(); await guest.waitForURL("**/contact?need=systems");
-  assert.equal(await guest.getByLabel("محتاج إيه").inputValue(), "systems");
-  await guest.getByLabel("اسمك").fill(`زائر ${stamp}`); await guest.getByLabel("رقم الموبايل").fill("12"); await press(guest, "ابعت طلبك");
-  await guest.getByText("رقم الموبايل مش صحيح.").waitFor(); assert.equal(await guest.getByLabel("اسمك").inputValue(), `زائر ${stamp}`);
-  await guest.getByLabel("رقم الموبايل").fill(`010${String(stamp).slice(-8)}`); await press(guest, "ابعت طلبك"); await guest.getByText("طلبك وصلنا").waitFor(); await shot(guest, "site-thanks");
+  await guest.goto(base); await guest.getByRole("button", { name: "نمو سريع يفوق القدرة على المتابعة" }).click();
+  await guest.locator(".advice").getByRole("link", { name: "أنظمة الإدارة" }).click(); await guest.waitForURL("**/services/systems");
+  await guest.getByRole("link", { name: "اطلب هذه الخدمة" }).click(); await guest.waitForURL("**/contact?need=systems");
+  assert.equal(await guest.getByLabel("الخدمة المطلوبة").inputValue(), "systems");
+  await guest.getByLabel("الاسم", { exact: true }).fill(`زائر ${stamp}`); await guest.getByLabel("رقم الهاتف").fill("12"); await press(guest, "إرسال الطلب");
+  await guest.getByText("رقم الهاتف غير صحيح.").waitFor(); assert.equal(await guest.getByLabel("الاسم", { exact: true }).inputValue(), `زائر ${stamp}`);
+  await guest.getByLabel("رقم الهاتف").fill(`010${String(stamp).slice(-8)}`); await press(guest, "إرسال الطلب"); await guest.getByText("وصلنا طلبك").waitFor(); await shot(guest, "site-thanks");
   assert.equal((await guest.goto(`${base}/services/nothing`)).status(), 404);
   await admin.goto(`${base}/studio`); await admin.getByRole("link", { name: /من الموقع/ }).click(); await admin.waitForURL("**/studio/site");
   await admin.locator("summary", { hasText: `زائر ${stamp}` }).click(); await shot(admin, "site-studio"); await press(admin.locator("details[open]"), "اتكلمنا"); await admin.locator("summary", { hasText: `زائر ${stamp}` }).getByText("اتكلمنا").waitFor();
