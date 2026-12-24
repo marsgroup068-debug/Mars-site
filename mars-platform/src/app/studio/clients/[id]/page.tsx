@@ -1,20 +1,23 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BrandKit } from "@/components/brand-kit";
+import type { BrandLook } from "@/components/draw";
+import { LEVELS, levelOf } from "@/lib/levels";
 import { BriefFields } from "@/components/brief-fields";
 import { ActionForm } from "@/components/forms";
-import { Empty, ItemBody, ItemHead, StrategyView, Tag, Working } from "@/components/ui";
+import { Empty, ItemBody, ItemHead, lookOf, StrategyView, Tag, Working } from "@/components/ui";
 import { one, rows } from "@/lib/db";
 import { showDateTime } from "@/lib/dates";
 import { FORMATS, PLATFORMS } from "@/lib/schemas";
 import { requireAdmin } from "@/lib/session";
 import type { Channel, Item, Job, Project, Resource, Shoot } from "@/lib/types";
 import { money, pieces } from "@/lib/count";
-import { getItems, pendingPayment, getMessages, getProject, itemsToShoot, latestJobs, latestStrategy, missingFields } from "@/lib/workflow";
+import { getItems, getMedia, pendingPayment, getMessages, getProject, itemsToShoot, latestJobs, latestStrategy, missingFields } from "@/lib/workflow";
 import * as act from "../../actions";
 
 export const metadata: Metadata = { title: "ملف عميل" };
-const TABS = [["overview", "الملف والاشتراك"], ["plan", "الخطة"], ["content", "المحتوى"], ["shoots", "التصوير"]] as const;
+const TABS = [["overview", "الملف والاشتراك"], ["plan", "الخطة"], ["content", "المحتوى"], ["brand", "الهوية والصور"], ["shoots", "التصوير"]] as const;
 
 export default async function Page({ params, searchParams }: PageProps<"/studio/clients/[id]">) {
   await requireAdmin();
@@ -32,6 +35,7 @@ export default async function Page({ params, searchParams }: PageProps<"/studio/
       {tab === "overview" && <Overview p={p} />}
       {tab === "plan" && <Plan p={p} jobs={jobs} />}
       {tab === "content" && <Content p={p} jobs={jobs} />}
+      {tab === "brand" && <BrandKit media={await getMedia(p.id)} colors={p.colors} add={act.addMedia} remove={act.removeMedia} save={act.saveColors} project={p.id} />}
       {tab === "shoots" && <Shoots p={p} />}
     </>
   );
@@ -66,7 +70,9 @@ async function Overview({ p }: { p: Project }) {
         <ActionForm action={act.saveSubscription} submit="احفظ الاشتراك" className="stack"><Id p={p} />
           <label>الحالة<select name="status" defaultValue={p.status}><option value="lead">لسه ما اشتركش</option><option value="active">مشترك</option><option value="paused">متوقف</option></select></label>
           <label>اسم الباقة<input name="package_name" defaultValue={p.package_name} maxLength={100} /></label>
-          <label>قطع المحتوى في الشهر<input name="posts_per_month" type="number" min={1} max={60} required defaultValue={p.posts_per_month} /></label>
+          <label>المستوى<select name="level" defaultValue={p.level}>{LEVELS.map((l) => <option key={l.level} value={l.level}>{l.level}: {l.name}</option>)}</select>{p.suggested_level && <small>من كلام العميل، الأنسب له المستوى {p.suggested_level}: {levelOf(p.suggested_level)!.name}</small>}</label>
+          <label>الريلز في الشهر<input name="reels" type="number" min={0} max={60} required defaultValue={p.reels_per_month} /></label>
+          <label>التصميمات في الشهر<input name="designs" type="number" min={0} max={60} required defaultValue={p.posts_per_month - p.reels_per_month} /></label>
           <label>جلسات التصوير في الشهر<input name="shoots_per_month" type="number" min={0} max={12} required defaultValue={p.shoots_per_month} /></label>
           <label>أول يوم نشر<input name="starts_on" type="date" defaultValue={p.starts_on ?? ""} /><small>لو فاضي، هيبدأ بعد أسبوع من تجهيز المحتوى</small></label>
         </ActionForm>
@@ -97,7 +103,7 @@ const PLAN_LABELS: Record<string, string> = {
   objectives: "الأهداف", audiences: "الجمهور", segment: "الشريحة", need: "محتاج إيه", month_1: "الشهر 1", month_2: "الشهر 2", month_3: "الشهر 3", theme: "العنوان", campaign: "الحملة",
 };
 // Set by the site, or tied to a fixed list: shown in the deck but not typed over.
-const FIXED_KEYS = new Set(["start", "currency", "fee", "demo", "kind", "month", "week", "stage", "format"]);
+const FIXED_KEYS = new Set(["level", "start", "currency", "fee", "demo", "kind", "month", "week", "stage", "format"]);
 function PlanFields({ value, path = "", label = "" }: { value: unknown; path?: string; label?: string }) {
   if (typeof value === "number") return <label>{label}<input name={path} type="number" min={0} step={1} required defaultValue={value} /></label>;
   if (typeof value === "string") return /^channels\.\d+\.platform$/.test(path) ? <p dir="ltr"><b>{value}</b></p> : <label>{label}<textarea name={path} rows={2} defaultValue={value} /></label>;
@@ -133,7 +139,7 @@ async function Plan({ p, jobs }: { p: Project; jobs: Job[] }) {
 }
 
 async function Content({ p, jobs }: { p: Project; jobs: Job[] }) {
-  const [items, s, resources] = await Promise.all([getItems(p.id), latestStrategy(p.id), rows<Resource>("select * from resources where project_id is null or project_id = $1 order by kind, title", [p.id])]);
+  const [media, items, s, resources] = await Promise.all([getMedia(p.id), getItems(p.id), latestStrategy(p.id), rows<Resource>("select * from resources where project_id is null or project_id = $1 order by kind, title", [p.id])]);
   const busy = jobs.some((j) => j.kind === "content" && j.status === "running");
   const next = [1, 2, 3].find((m) => !items.some((i) => i.month === m));
   const drafts = items.filter((i) => i.status === "draft").length;
@@ -147,16 +153,16 @@ async function Content({ p, jobs }: { p: Project; jobs: Job[] }) {
       {resources.length > 0 && items.length > 0 && <details><summary>القوالب والموارد ({resources.length})</summary><ul>{resources.map((r) => <li key={r.id}><a href={r.url} target="_blank" rel="noopener noreferrer">{r.title}</a> {r.notes}</li>)}</ul></details>}
       {[1, 2, 3].map((m) => {
         const list = items.filter((i) => i.month === m);
-        return list.length > 0 && <section key={m}><h2>الشهر {m}</h2><div className="items">{list.map((i) => <Piece key={i.id} p={p} i={i} job={jobs.find((j) => j.lock_key === `rewrite:${i.id}`)} />)}</div></section>;
+        return list.length > 0 && <section key={m}><h2>الشهر {m}</h2><div className="items">{list.map((i) => <Piece key={i.id} p={p} i={i} brand={lookOf(p, media)} job={jobs.find((j) => j.lock_key === `rewrite:${i.id}`)} />)}</div></section>;
       })}
     </>
   );
 }
-function Piece({ p, i, job }: { p: Project; i: Item; job?: Job }) {
+function Piece({ p, i, brand, job }: { p: Project; i: Item; brand: BrandLook; job?: Job }) {
   const open = i.status === "draft" || i.status === "changes_requested";
   const busy = job?.status === "running";
   return (
-    <details><ItemHead item={i} /><ItemBody item={i} />
+    <details><ItemHead item={i} /><ItemBody item={i} brand={brand} />
       {i.client_note && <p className="notice"><b>العميل طلب:</b> {i.client_note}</p>}
       {job && open && <Working jobs={[job]} kind="rewrite" label="بنعدّل القطعة" />}
       {open && !busy && <>
@@ -175,16 +181,33 @@ function Piece({ p, i, job }: { p: Project; i: Item; job?: Job }) {
             <label>السكريبت<textarea name="script" rows={8} defaultValue={i.script} /></label>
             <label>الكابشن<textarea name="caption" rows={5} defaultValue={i.caption} /></label>
             <label>الهاشتاجات<input name="hashtags" defaultValue={i.hashtags.join(" ")} /></label>
-            <label>توجيه التنفيذ<textarea name="design_brief" rows={3} defaultValue={i.design_brief} /></label>
+            <DesignFields design={i.design} brand={brand} />
+            <label>توجيه المونتاج<textarea name="design_brief" rows={3} defaultValue={i.design_brief} /></label>
             <label className="check"><input type="checkbox" name="needs_shoot" defaultChecked={i.needs_shoot} /> محتاج تصوير</label>
             <label>اللقطات، كل لقطة في سطر<textarea name="shot_list" rows={4} defaultValue={i.shot_list.join("\n")} /></label>
           </ActionForm></details>
       </>}
       {i.status === "approved" && <>
-        <ActionForm action={act.saveAsset} submit="احفظ اللينك" tone="quiet" className="stack"><Id p={p} id={i.id} /><label>لينك الملف النهائي (Drive أو Canva)<input name="url" dir="ltr" required defaultValue={i.asset_url} /></label></ActionForm>
-        {i.asset_url && <ActionForm action={act.publishItem} submit="علّم إنها اتنشرت" ask="القطعة دي اتنشرت فعلا على حساب العميل؟"><Id p={p} id={i.id} /></ActionForm>}
+        <ActionForm action={act.saveAsset} submit="احفظ اللينك" tone="quiet" className="stack"><Id p={p} id={i.id} /><label>{i.design && i.format !== "ريل" ? "لو عملت نسخة تانية بره الموقع، حط لينكها" : "لينك الفيديو النهائي (Drive)"}<input name="url" dir="ltr" required defaultValue={i.asset_url} /></label></ActionForm>
+        {(i.asset_url || (i.design && i.format !== "ريل" && i.format !== "ستوري")) && <ActionForm action={act.publishItem} submit="علّم إنها اتنشرت" ask="القطعة دي اتنشرت فعلا على حساب العميل؟"><Id p={p} id={i.id} /></ActionForm>}
       </>}
     </details>
+  );
+}
+
+/** The words on the design. An empty slide at the end adds one, and clearing a slide removes it. */
+function DesignFields({ design: d, brand }: { design: Item["design"]; brand: BrandLook }) {
+  const slides = [...(d?.slides ?? []), { big: "", title: "", lines: [] }].slice(0, 12);
+  return (
+    <fieldset><legend>التصميم</legend>
+      <label>الخلفية<select name="style" defaultValue={d?.style ?? "color"}><option value="color">لون البراند</option><option value="light">فاتحة</option><option value="dark">غامقة</option></select></label>
+      <label>الصورة<select name="photo" defaultValue={d?.photo ?? ""}><option value="">من غير صورة</option>{brand.photos.map((x) => <option key={x.id} value={x.id}>{x.note || "صورة من غير وصف"}</option>)}</select></label>
+      {slides.map((s, i) => <fieldset key={i}><legend>{i === slides.length - 1 && i > 0 ? "شريحة زيادة (اختياري)" : `شريحة ${i + 1}`}</legend>
+        <label>رقم أو كلمة كبيرة<input name={`slide.${i}.big`} defaultValue={s.big} maxLength={30} /></label>
+        <label>العنوان<input name={`slide.${i}.title`} defaultValue={s.title} maxLength={200} /></label>
+        <label>السطور، كل سطر لوحده<textarea name={`slide.${i}.lines`} rows={2} defaultValue={s.lines.join("\n")} /></label></fieldset>)}
+      <label>زرار آخر شريحة<input name="cta" defaultValue={d?.cta} maxLength={60} /></label>
+    </fieldset>
   );
 }
 

@@ -1,4 +1,4 @@
-import type { Analysis, Brief, ContentFields, ContentMonth, Direction, Execution, InterviewTurn, Strategy, SupportTurn } from "../schemas";
+import type { Analysis, Brief, ContentBatch, ContentDraft, ContentFields, Direction, Execution, InterviewTurn, Strategy, SupportTurn } from "../schemas";
 import { one } from "../db";
 import { decrypt } from "../secret";
 import type { Message, Project } from "../types";
@@ -9,6 +9,8 @@ export type Usage = { model: string; input: number; output: number };
 export type Result<T> = { value: T; usage?: Usage };
 export type Prompt = { system: string; user: string };
 
+export type Batch = { project: Project; strategy: Strategy; sessions: number; slots: { day: number; reel: boolean }[]; from: number; photos: string[] };
+
 export type Provider = {
   interview(system: string, history: Pick<Message, "role" | "content">[], brief: Brief): Promise<Result<InterviewTurn>>;
   support(system: string, history: Pick<Message, "role" | "content">[]): Promise<Result<SupportTurn>>;
@@ -17,8 +19,9 @@ export type Provider = {
   analysis(prompt: Prompt, project: Project, start: string): Promise<Result<Analysis>>;
   direction(prompt: Prompt, project: Project): Promise<Result<Direction>>;
   execution(prompt: Prompt, project: Project): Promise<Result<Execution>>;
-  content(prompt: Prompt, project: Project, strategy: Strategy, sessions: number): Promise<Result<ContentMonth>>;
-  rewrite(prompt: Prompt, item: ContentFields, instructions: string): Promise<Result<ContentFields>>;
+  /** Writes some of a month's pieces, in the order of the given slots. */
+  content(prompt: Prompt, batch: Batch): Promise<Result<ContentBatch>>;
+  rewrite(prompt: Prompt, item: ContentFields, instructions: string): Promise<Result<ContentDraft>>;
 };
 
 /** An AI failure whose message is safe to show to people. */

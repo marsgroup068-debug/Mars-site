@@ -55,6 +55,14 @@ export function settle(p: Plan): Plan {
   };
 }
 
+/** The package decides how many reels and designs there are. The plan only splits the designs. */
+export function fixMix(mix: Plan["content"]["mix"], posts: number, reels: number): Plan["content"]["mix"] {
+  const count = (f: string) => mix.filter((m) => m.format === f).reduce((n, m) => n + Math.max(0, m.count), 0);
+  const designs = posts - reels, asked = count("تصميم") + count("كاروسيل");
+  const carousels = asked ? Math.round((designs * count("كاروسيل")) / asked) : 0;
+  return ([["ريل", reels], ["تصميم", designs - carousels], ["كاروسيل", carousels]] as const).filter(([, n]) => n > 0).map(([format, n]) => ({ format, count: n }));
+}
+
 /** Week 0 is the seven days before the first post; weeks 1 to 13 cover the 90 days. */
 export function weekRange(start: string, from: number, to = from): string {
   const first = addDays(start, (from - 1) * 7), last = addDays(start, Math.min(89, to * 7 - 1));

@@ -2,9 +2,10 @@ import { ai, AIError, isDemo, type Result, type Usage } from "./ai";
 import { analysisPrompt, contentPrompt, directionPrompt, executionPrompt, interviewSystem, researchPrompt, rewritePrompt, supportSystem, type PlanInput } from "./ai/prompts";
 import { one, rows, run, transaction } from "./db";
 import { addDays, showDateTime, today } from "./dates";
-import { essentials, firstDay, settle } from "./plan";
-import { Analysis, BRIEF_FIELDS, ContentFields, Direction, Execution, isPlan, Plan, ShortPlan, type Brief, type Strategy } from "./schemas";
-import type { Item, Job, Message, Package, Payment, Project, Resource, Settings, Shoot, StrategyRow } from "./types";
+import { levelOf, slots } from "./levels";
+import { essentials, firstDay, fixMix, settle } from "./plan";
+import { Analysis, BRIEF_FIELDS, ContentFields, Direction, Execution, isPlan, Plan, ShortPlan, type Brief, type ContentDraft, type Strategy } from "./schemas";
+import type { Item, Job, Media, Message, Package, Payment, Project, Resource, Settings, Shoot, StrategyRow } from "./types";
 
 /** A rule the person ran into. The message is shown to them. */
 export class RuleError extends Error {}
@@ -122,7 +123,7 @@ export async function sendMessage(projectId: string, content: string): Promise<{
     const update = Object.fromEntries(value.brief.filter((x) => x.value.trim()).map((x) => [x.key, x.value.trim().slice(0, 3000)]));
     const brief = await transaction(async (tx) => {
       await run("insert into messages (project_id, role, content) values ($1, 'user', $2), ($1, 'assistant', $3)", [projectId, content, value.reply], tx);
-      return (await one<{ brief: Brief }>("update projects set brief = brief || $2 where id = $1 returning brief", [projectId, update], tx))!.brief;
+      return (await one<{ brief: Brief }>("update projects set brief = brief || $2, suggested_level = coalesce($3, suggested_level) where id = $1 returning brief", [projectId, update, value.level && Number(value.level)], tx))!.brief;
     });
     await recordUsage(projectId, "interview", usage);
     await finishJob(job);
@@ -211,16 +212,16 @@ export async function submitPayment(projectId: string, packageId: string, phone:
   if (!reference) throw new RuleError("اكتب رقم العملية أو الرقم اللي حولت منه.");
   const offer = await one<Package>("select * from packages where id = $1 and active", [packageId]);
   if (!offer) throw new RuleError("الباقة دي مبقتش متاحة. اختار تاني.");
-  if (!await run(`insert into payments (project_id, package_name, amount, currency, period, posts_per_month, shoots_per_month, phone, reference)
-    values ($1,$2,$3,$4,$5,$6,$7,$8,$9) on conflict (project_id) where status = 'pending' do nothing`,
-    [projectId, offer.name, offer.price, offer.currency, offer.period, offer.posts_per_month, offer.shoots_per_month, phone, reference])) throw new RuleError("وصلنا طلبك قبل كده وبيتراجع.");
+  if (!await run(`insert into payments (project_id, package_name, amount, currency, period, posts_per_month, shoots_per_month, phone, reference, level, reels_per_month)
+    values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) on conflict (project_id) where status = 'pending' do nothing`,
+    [projectId, offer.name, offer.price, offer.currency, offer.period, offer.posts_per_month, offer.shoots_per_month, phone, reference, offer.level, offer.reels_per_month])) throw new RuleError("وصلنا طلبك قبل كده وبيتراجع.");
 }
 /** Money is in: the subscription opens and the plan starts right away. A payment gateway would call this too. */
 export async function confirmPayment(id: string, projectId: string): Promise<string | undefined> {
   const pay = await one<Payment>("update payments set status = 'confirmed' where id = $1 and project_id = $2 and status = 'pending' returning *", [id, projectId]);
   if (!pay) throw new RuleError("الدفعة دي اتراجعت قبل كده.");
   const p = await mustProject(projectId);
-  return saveSubscription(projectId, { status: "active", package_name: pay.package_name, posts_per_month: pay.posts_per_month, shoots_per_month: pay.shoots_per_month, starts_on: p.starts_on });
+  return saveSubscription(projectId, { status: "active", package_name: pay.package_name, level: pay.level, posts_per_month: pay.posts_per_month, reels_per_month: pay.reels_per_month, shoots_per_month: pay.shoots_per_month, starts_on: p.starts_on });
 }
 export async function rejectPayment(id: string, projectId: string) {
   if (!await run("update payments set status = 'rejected' where id = $1 and project_id = $2 and status = 'pending'", [id, projectId])) throw new RuleError("الدفعة دي اتراجعت قبل كده.");
@@ -228,15 +229,17 @@ export async function rejectPayment(id: string, projectId: string) {
 
 // ---------- Subscription ----------
 
-export type Subscription = { status: Project["status"]; package_name: string; posts_per_month: number; shoots_per_month: number; starts_on: string | null };
+export type Subscription = { status: Project["status"]; package_name: string; level: number; posts_per_month: number; reels_per_month: number; shoots_per_month: number; starts_on: string | null };
 
 /** Saves the subscription. The first activation of a client with a finished brief starts the plan. */
 export async function saveSubscription(projectId: string, s: Subscription): Promise<string | undefined> {
   const p = await mustProject(projectId);
   if (!Number.isInteger(s.posts_per_month) || s.posts_per_month < 1 || s.posts_per_month > 60) throw new RuleError("عدد القطع لازم يكون من 1 لـ 60.");
+  if (!Number.isInteger(s.reels_per_month) || s.reels_per_month < 0 || s.reels_per_month > s.posts_per_month) throw new RuleError("عدد الريلز مش مظبوط.");
+  if (!levelOf(s.level)) throw new RuleError("اختار المستوى.");
   if (!Number.isInteger(s.shoots_per_month) || s.shoots_per_month < 0 || s.shoots_per_month > 12) throw new RuleError("عدد جلسات التصوير لازم يكون من 0 لـ 12.");
-  await run("update projects set status = $2, package_name = $3, posts_per_month = $4, shoots_per_month = $5, starts_on = $6 where id = $1",
-    [projectId, s.status, s.package_name, s.posts_per_month, s.shoots_per_month, s.starts_on]);
+  await run("update projects set status = $2, package_name = $3, posts_per_month = $4, shoots_per_month = $5, starts_on = $6, level = $7, reels_per_month = $8 where id = $1",
+    [projectId, s.status, s.package_name, s.posts_per_month, s.shoots_per_month, s.starts_on, s.level, s.reels_per_month]);
   if (s.status === "active" && p.brief_completed_at && !(await latestStrategy(projectId))
     && !(await latestJobs(projectId)).some((j) => j.kind === "strategy")) return startStrategy(projectId, "", true);
 }
@@ -277,7 +280,8 @@ async function writeStrategy(job: Job) {
   const execution = await step("بنكتب: هنوصل إزاي؟", writer.execution(executionPrompt(input, analysis, direction, Execution.shape), p));
   // Only links that really came from the search are shown as sources.
   const known = previous ? previous.sources.map((x) => x.url).join(" ") : input.research;
-  const value = settle({ ...analysis, ...direction, ...execution, sources: analysis.sources.filter((x) => /^https?:\/\//.test(x.url) && known.includes(x.url)), start: input.start, ...paid, demo });
+  const mix = fixMix(execution.content.mix, p.posts_per_month, p.reels_per_month);
+  const value = settle({ ...analysis, ...direction, ...execution, content: { ...execution.content, mix }, level: p.level, sources: analysis.sources.filter((x) => /^https?:\/\//.test(x.url) && known.includes(x.url)), start: input.start, ...paid, demo });
   // The client may have approved the version on their screen while this one was being written.
   const added = await run(`insert into strategies (project_id, version, data, status)
     select $1::uuid, coalesce(max(version), 0) + 1, $2::jsonb, $3 from strategies where project_id = $1::uuid having not coalesce(bool_or(status = 'approved'), false)`,
@@ -316,29 +320,47 @@ export async function startContent(projectId: string, month: number, bySystem = 
   if (await one("select 1 from content_items where project_id = $1 and month = $2", [projectId, month])) throw new RuleError("محتوى الشهر ده موجود خلاص.");
   return startJob(projectId, "content", "content", { month, auto: bySystem && await onAutopilot() });
 }
+const BATCH = 8;
+/** The writer sees short codes instead of ids, so it can't misspell one. */
+const photosFor = async (projectId: string) => (await getMedia(projectId)).filter((m) => m.kind === "photo").map((m, i) => ({ code: `p${i + 1}`, id: m.id, note: m.note }));
+type Photos = Awaited<ReturnType<typeof photosFor>>;
+const withIds = (d: ContentDraft["design"], photos: Photos) => ({ ...d, photo: photos.find((x) => x.code === d.photo)?.id ?? null });
 async function writeContent(job: Job) {
   const p = await mustProject(job.project_id);
   const month = job.params.month!;
   if (await one("select 1 from content_items where project_id = $1 and month = $2", [p.id, month])) return;
   const strategy = (await latestStrategy(p.id))!.data;
   const { playbook } = await getSettings();
-  const earlier = (await getItems(p.id)).map((i) => i.title);
+  const earlier = (await getItems(p.id)).map((i) => i.title), photos = await photosFor(p.id), resources = await resourceText(p.id), writer = await ai();
   // The plan decides how many sessions the month needs, within what the package covers.
   const planned = strategy.shoots.filter((s) => s.month === month).reduce((n, s) => n + s.sessions, 0);
   const sessions = Math.min(p.shoots_per_month, strategy.shoots.length ? planned : p.shoots_per_month);
-  const { value, usage } = await (await ai()).content(contentPrompt(p, playbook, await resourceText(p.id), strategy, month, sessions, earlier), p, strategy, sessions);
-  await recordUsage(p.id, "content", usage);
-  if (!value.items.length) throw new AIError("المحتوى رجع فاضي. جرب تاني.");
+  // A full month is too long for one reply, so it is written a few pieces at a time.
+  const wanted = slots(p.posts_per_month, p.reels_per_month), written: (ContentDraft & { day: number })[] = [];
+  while (written.length < wanted.length) {
+    const from = written.length, batch = wanted.slice(from, from + BATCH);
+    await run("update jobs set step = $2 where id = $1", [job.id, `كتبنا ${from} من ${wanted.length}`]);
+    const input = { project: p, strategy, sessions, slots: batch, from, photos: photos.map((x) => x.code) };
+    const { value, usage } = await writer.content(contentPrompt(input, { playbook, resources, month, photos, earlier: [...earlier, ...written.map((i) => i.title)] }), input);
+    await recordUsage(p.id, "content", usage);
+    if (!value.items.length) throw new AIError("المحتوى رجع فاضي. جرب تاني.");
+    value.items.slice(0, batch.length).forEach((item, k) => {
+      const { day, reel } = batch[k]!;
+      // The package fixes what each place in the month is, whatever the writer called it.
+      const format = reel ? "ريل" : item.format === "كاروسيل" ? "كاروسيل" : "تصميم", needs_shoot = reel && sessions > 0 && item.needs_shoot;
+      written.push({ ...item, day, format, needs_shoot, shot_list: needs_shoot ? item.shot_list : [], design: withIds(item.design, photos) });
+    });
+  }
   // The plan's own dates hold unless the client took too long to approve it.
   const firstPost = isPlan(strategy) && strategy.start >= addDays(today(), 3) ? strategy.start : addDays(today(), 7);
   await transaction(async (tx) => {
     const start = (await one<{ starts_on: string }>("update projects set starts_on = coalesce(starts_on, $2) where id = $1 returning starts_on",
       [p.id, firstPost], tx))!.starts_on;
-    for (const { day, ...i } of value.items.slice(0, p.posts_per_month)) {
-      const offset = (month - 1) * 30 + Math.min(30, Math.max(1, day)) - 1;
-      await run(`insert into content_items (project_id, month, scheduled_on, platform, format, pillar, title, hook, script, caption, hashtags, design_brief, needs_shoot, shot_list, status)
-        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
-        [p.id, month, addDays(start, offset), i.platform, i.format, i.pillar, i.title, i.hook, i.script, i.caption, i.hashtags, i.design_brief, i.needs_shoot, i.shot_list, job.params.auto ? "client_review" : "draft"], tx);
+    for (const { day, ...i } of written) {
+      const offset = (month - 1) * 30 + day - 1;
+      await run(`insert into content_items (project_id, month, scheduled_on, platform, format, pillar, title, hook, script, caption, hashtags, design_brief, needs_shoot, shot_list, status, design)
+        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+        [p.id, month, addDays(start, offset), i.platform, i.format, i.pillar, i.title, i.hook, i.script, i.caption, i.hashtags, i.design_brief, i.needs_shoot, i.shot_list, job.params.auto ? "client_review" : "draft", i.design], tx);
     }
   });
 }
@@ -346,9 +368,9 @@ async function writeContent(job: Job) {
 const EDITABLE = "status in ('draft', 'changes_requested')";
 async function updateItem(id: string, projectId: string, fields: ContentFields, extra = "") {
   const f = ContentFields.parse(fields);
-  return run(`update content_items set platform=$3, format=$4, pillar=$5, title=$6, hook=$7, script=$8, caption=$9, hashtags=$10, design_brief=$11, needs_shoot=$12, shot_list=$13 ${extra}
+  return run(`update content_items set platform=$3, format=$4, pillar=$5, title=$6, hook=$7, script=$8, caption=$9, hashtags=$10, design_brief=$11, needs_shoot=$12, shot_list=$13, design=$14 ${extra}
     where id = $1 and project_id = $2 and ${EDITABLE}`,
-    [id, projectId, f.platform, f.format, f.pillar, f.title, f.hook, f.script, f.caption, f.hashtags, f.design_brief, f.needs_shoot, f.shot_list]);
+    [id, projectId, f.platform, f.format, f.pillar, f.title, f.hook, f.script, f.caption, f.hashtags, f.design_brief, f.needs_shoot, f.shot_list, f.design]);
 }
 export async function saveItem(id: string, projectId: string, fields: ContentFields, scheduledOn: string) {
   if (!ContentFields.safeParse(fields).success || !/^\d{4}-\d{2}-\d{2}$/.test(scheduledOn)) throw new RuleError("فيه خانة مش مظبوطة.");
@@ -370,7 +392,10 @@ async function rewriteItem(job: Job) {
   if (!item || !strategy) throw new RuleError("القطعة مش موجودة.");
   const fields = ContentFields.parse(item);
   const { playbook } = await getSettings();
-  const { value, usage } = await (await ai()).rewrite(rewritePrompt(p, playbook, strategy.data, fields, instructions!), fields, instructions!);
+  const photos = await photosFor(p.id);
+  if (fields.design) fields.design.photo = photos.find((x) => x.id === fields.design!.photo)?.code ?? null;
+  const { value, usage } = await (await ai()).rewrite(rewritePrompt(p, playbook, strategy.data, fields, photos, instructions!), fields, instructions!);
+  value.design = withIds(value.design, photos);
   await recordUsage(p.id, "rewrite", usage);
   if (!await updateItem(item.id, p.id, value, job.params.auto ? ", status = 'client_review'" : "")) throw new RuleError("القطعة اتبعتت للعميل، فالتعديل ما اتحفظش.");
 }
@@ -397,9 +422,45 @@ export async function saveAsset(id: string, projectId: string, url: string) {
   if (!await run("update content_items set asset_url = $3 where id = $1 and project_id = $2 and status = 'approved'", [id, projectId, url]))
     throw new RuleError("الملف النهائي بيتضاف بعد ما العميل يعتمد القطعة.");
 }
+/** Designs the site draws are final files already. A reel still needs its edited video. */
+export const DRAWN = "(design is not null and format in ('تصميم', 'كاروسيل'))";
 export async function markPublished(id: string, projectId: string) {
-  if (!await run("update content_items set status = 'published' where id = $1 and project_id = $2 and status = 'approved' and asset_url <> ''", [id, projectId]))
+  if (!await run(`update content_items set status = 'published' where id = $1 and project_id = $2 and status = 'approved' and (asset_url <> '' or ${DRAWN})`, [id, projectId]))
     throw new RuleError("ضيف لينك الملف النهائي الأول.");
+}
+
+// ---------- Brand ----------
+
+export const getMedia = (projectId: string) => rows<Media>("select id, kind, note from media where project_id = $1 order by created_at, id", [projectId]);
+const MAX_PHOTOS = 30;
+/** The type comes from the file's own first bytes, not from what the browser said it is. */
+function imageType(b: Buffer): string | undefined {
+  if (b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "image/png";
+  if (b.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) return "image/jpeg";
+  if (b.toString("latin1", 0, 4) === "RIFF" && b.toString("latin1", 8, 12) === "WEBP") return "image/webp";
+}
+export async function addMedia(projectId: string, kind: string, data: Buffer, note: string) {
+  if (kind !== "logo" && kind !== "photo") throw new RuleError("اختار لوجو أو صورة.");
+  const mime = imageType(data);
+  if (!mime) throw new RuleError("الملف ده مش صورة. ارفع PNG أو JPG.");
+  if (data.length > 1_000_000) throw new RuleError("الصورة كبيرة. جرب واحدة أصغر.");
+  await transaction(async (tx) => {
+    await run("select 1 from projects where id = $1 for update", [projectId], tx);
+    if (kind === "logo") await run("delete from media where project_id = $1 and kind = 'logo'", [projectId], tx);
+    else if ((await one<{ n: number }>("select count(*)::int as n from media where project_id = $1 and kind = 'photo'", [projectId], tx))!.n >= MAX_PHOTOS) throw new RuleError(`وصلت لأقصى عدد صور، وهو ${MAX_PHOTOS}. امسح صورة قديمة الأول.`);
+    await run("insert into media (project_id, kind, mime, data, note) values ($1, $2, $3, $4, $5)", [projectId, kind, mime, data, note.trim().slice(0, 300)], tx);
+  });
+}
+/** Puts one of the client's photos on a design, or takes it off, until the piece is approved. */
+export async function setPhoto(id: string, projectId: string, photo: string | null) {
+  if (!await run(`update content_items set design = jsonb_set(design, '{photo}', coalesce(to_jsonb($3::text), 'null'::jsonb), true) where id = $1 and project_id = $2 and design is not null
+    and status in ('draft', 'changes_requested', 'client_review') and ($3::text is null or exists (select 1 from media where id::text = $3 and project_id = $2 and kind = 'photo'))`, [id, projectId, photo]))
+    throw new RuleError("التصميم ده اتعتمد أو الصورة اتمسحت. حدّث الصفحة.");
+}
+export const removeMedia = (id: string, projectId: string) => run("delete from media where id = $1 and project_id = $2", [id, projectId]);
+export async function saveColors(projectId: string, colors: string[]) {
+  if (colors.length !== 2 || colors.some((c) => !/^#[0-9a-f]{6}$/i.test(c))) throw new RuleError("اللون مش صحيح.");
+  await run("update projects set colors = $2 where id = $1", [projectId, colors]);
 }
 
 // ---------- Shoots ----------

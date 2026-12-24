@@ -5,11 +5,12 @@ import { Empty, Tag } from "@/components/ui";
 import { pieces } from "@/lib/count";
 import { rows } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
+import { DRAWN } from "@/lib/workflow";
 
 export const metadata: Metadata = { title: "الاستوديو" };
 type Row = {
   id: string; status: string; payment: string | null; requests: number; name: string; business: string | null; briefed: boolean; plan: string | null; months: number; month_end: boolean;
-  drafts: number; changes: number; to_shoot: number; to_produce: number; shoot_moves: number; shoots_due: number; grants: number; running: number; failed: number;
+  drafts: number; changes: number; to_shoot: number; to_produce: number; to_publish: number; shoot_moves: number; shoots_due: number; grants: number; running: number; failed: number;
 };
 const n = (sql: string) => `(select count(*)::int from ${sql})`;
 
@@ -25,7 +26,8 @@ export default async function Studio() {
       ${n("content_items c where c.project_id = p.id and c.status = 'draft'")} as drafts,
       ${n("content_items c where c.project_id = p.id and c.status = 'changes_requested'")} as changes,
       ${n("content_items c where c.project_id = p.id and c.status = 'approved' and c.needs_shoot and c.shoot_id is null and c.asset_url = ''")} as to_shoot,
-      ${n("content_items c left join shoots h on h.id = c.shoot_id where c.project_id = p.id and c.status = 'approved' and c.asset_url = '' and (not c.needs_shoot or h.status = 'done')")} as to_produce,
+      ${n(`content_items c left join shoots h on h.id = c.shoot_id where c.project_id = p.id and c.status = 'approved' and c.asset_url = '' and not coalesce(${DRAWN}, false) and (not c.needs_shoot or h.status = 'done')`)} as to_produce,
+      ${n(`content_items c where c.project_id = p.id and c.status = 'approved' and c.scheduled_on <= (now() at time zone 'Africa/Cairo')::date and (c.asset_url <> '' or ${DRAWN})`)} as to_publish,
       ${n("shoots h where h.project_id = p.id and h.status = 'change_requested'")} as shoot_moves,
       ${n("shoots h where h.project_id = p.id and h.status = 'confirmed' and h.starts_at < now()")} as shoots_due,
       ${n("channels c where c.project_id = p.id and c.access = 'granted'")} as grants,
@@ -48,7 +50,8 @@ export default async function Studio() {
     if (r.plan === "changes_requested") t.push(["طلب تعديل في الخطة", "plan"]);
     if (r.changes) t.push([`طلب تعديل في ${pieces(r.changes)}`, "content"]);
     if (r.drafts) t.push([`محتوى جاهز لمراجعتك: ${pieces(r.drafts)}`, "content"]);
-    if (r.to_produce) t.push([`جاهز للتصميم أو المونتاج: ${pieces(r.to_produce)}`, "content"]);
+    if (r.to_produce) t.push([`محتاج مونتاج: ${pieces(r.to_produce)}`, "content"]);
+    if (r.to_publish) t.push([`ميعاد النشر وصل لـ ${pieces(r.to_publish)}`, "content"]);
     if (r.grants) t.push(["ادّى صلاحية حساب. اتأكد إنها وصلت", "overview"]);
     if (r.plan === "approved" && r.months > 0 && r.months < 3 && r.month_end) t.push([`محتوى الشهر ${r.months} معتمد. جهز الشهر ${r.months + 1}`, "content"]);
     return t.map(([text, tab]) => ({ r, text, tab }));

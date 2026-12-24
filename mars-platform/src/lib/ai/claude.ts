@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { z } from "zod";
-import { Analysis, ContentFields, ContentMonth, Direction, Execution, InterviewTurn, SupportTurn } from "../schemas";
+import { Analysis, ContentBatch, ContentDraft, Direction, Execution, InterviewTurn, SupportTurn } from "../schemas";
 import { AIError, type Prompt, type Provider, type Result } from "./index";
 
 const model = () => process.env.AI_MODEL || "claude-opus-5-6";
@@ -94,6 +94,6 @@ export const claude = (key: string | undefined): Provider => ({
   analysis: (prompt) => ask(key, Analysis, "high", ...single(prompt)),
   direction: (prompt) => ask(key, Direction, "high", ...single(prompt)),
   execution: (prompt) => ask(key, Execution, "medium", ...single(prompt)),
-  content: (prompt) => ask(key, ContentMonth, "medium", ...single(prompt)),
-  rewrite: (prompt) => ask(key, ContentFields, "medium", ...single(prompt)),
+  content: (prompt) => ask(key, ContentBatch, "medium", ...single(prompt)),
+  rewrite: (prompt) => ask(key, ContentDraft, "medium", ...single(prompt)),
 });

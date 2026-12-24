@@ -1,5 +1,5 @@
 "use server";
-import { field, link, perform, uuid, type ActionState } from "@/lib/actions";
+import { field, link, perform, picture, uuid, type ActionState } from "@/lib/actions";
 import { run, one } from "@/lib/db";
 import { BRIEF_FIELDS, PLATFORMS, type Brief } from "@/lib/schemas";
 import { requireClient } from "@/lib/session";
@@ -68,4 +68,20 @@ export async function grantChannel(_: ActionState, form: FormData) {
 export async function removeChannel(_: ActionState, form: FormData) {
   const { project } = await requireClient();
   return perform(async () => { await run("delete from channels where id = $1 and project_id = $2", [uuid(form), project.id]); });
+}
+export async function addMedia(_: ActionState, form: FormData) {
+  const { project } = await requireClient();
+  return perform(async () => flow.addMedia(project.id, field(form, "kind"), await picture(form), field(form, "note", 300)), "اترفعت.");
+}
+export async function removeMedia(_: ActionState, form: FormData) {
+  const { project } = await requireClient();
+  return perform(async () => { await flow.removeMedia(uuid(form), project.id); });
+}
+export async function saveColors(_: ActionState, form: FormData) {
+  const { project } = await requireClient();
+  return perform(() => flow.saveColors(project.id, [field(form, "main"), field(form, "second")]));
+}
+export async function setPhoto(_: ActionState, form: FormData) {
+  const { project } = await requireClient();
+  return perform(() => flow.setPhoto(uuid(form), project.id, field(form, "photo") ? uuid(form, "photo") : null), "التصميم اتغير.");
 }

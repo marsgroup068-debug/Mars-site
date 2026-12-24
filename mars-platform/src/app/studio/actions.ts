@@ -1,6 +1,6 @@
 "use server";
 import { randomInt } from "node:crypto";
-import { field, lines, link, perform, uuid, type ActionState } from "@/lib/actions";
+import { field, lines, link, perform, picture, uuid, type ActionState } from "@/lib/actions";
 import { checkKey } from "@/lib/ai/claude";
 import { auth } from "@/lib/auth";
 import { cairoTime } from "@/lib/dates";
@@ -19,9 +19,10 @@ export async function saveSubscription(_: ActionState, form: FormData) {
     const status = field(form, "status"), starts = field(form, "starts_on");
     if (!["lead", "active", "paused"].includes(status)) throw new flow.RuleError("اختار حالة الاشتراك.");
     if (starts && !/^\d{4}-\d{2}-\d{2}$/.test(starts)) throw new flow.RuleError("تاريخ البداية مش صحيح.");
+    const reels = Number(field(form, "reels")), designs = Number(field(form, "designs"));
     return flow.saveSubscription(project(form), {
       status: status as Project["status"], package_name: field(form, "package_name", 100),
-      posts_per_month: Number(field(form, "posts_per_month")), shoots_per_month: Number(field(form, "shoots_per_month")), starts_on: starts || null,
+      level: Number(field(form, "level")), posts_per_month: reels + designs, reels_per_month: reels, shoots_per_month: Number(field(form, "shoots_per_month")), starts_on: starts || null,
     });
   });
 }
@@ -65,13 +66,19 @@ export async function generateContent(_: ActionState, form: FormData) {
   await requireAdmin();
   return perform(() => flow.startContent(project(form), Number(field(form, "month"))), "بدأنا.");
 }
+/** Reads the design's fields. A slide left empty is dropped. */
+function designFrom(form: FormData): ContentFields["design"] {
+  const slides = Array.from({ length: 12 }, (_, i) => ({ big: field(form, `slide.${i}.big`, 30), title: field(form, `slide.${i}.title`, 200), lines: lines(form, `slide.${i}.lines`).slice(0, 6) }))
+    .filter((s) => s.big || s.title || s.lines.length);
+  return slides.length ? { style: field(form, "style") as "color", photo: field(form, "photo") || null, cta: field(form, "cta", 60), slides } : null;
+}
 export async function saveItem(_: ActionState, form: FormData) {
   await requireAdmin();
   return perform(() => flow.saveItem(uuid(form), project(form), {
     platform: field(form, "platform") as ContentFields["platform"], format: field(form, "format") as ContentFields["format"],
     pillar: field(form, "pillar"), title: field(form, "title"), hook: field(form, "hook"), script: field(form, "script"), caption: field(form, "caption"),
     hashtags: field(form, "hashtags").split(/\s+/).filter(Boolean).map((h) => (h.startsWith("#") ? h : `#${h}`)),
-    design_brief: field(form, "design_brief"), needs_shoot: form.has("needs_shoot"), shot_list: lines(form, "shot_list"),
+    design_brief: field(form, "design_brief"), needs_shoot: form.has("needs_shoot"), shot_list: lines(form, "shot_list"), design: designFrom(form),
   }, field(form, "scheduled_on")));
 }
 export async function rewriteItem(_: ActionState, form: FormData) {
@@ -183,8 +190,10 @@ export async function addPackage(_: ActionState, form: FormData) {
     };
     const name = field(form, "name", 100), currency = field(form, "currency"), period = field(form, "period");
     if (!name || !["EGP", "SAR", "AED", "USD"].includes(currency) || !["month", "quarter"].includes(period)) throw new flow.RuleError("كمل بيانات الباقة.");
-    await run("insert into packages (name, description, price, currency, period, posts_per_month, shoots_per_month) values ($1,$2,$3,$4,$5,$6,$7)",
-      [name, field(form, "description", 500), whole("price", 1, 10_000_000, "السعر"), currency, period, whole("posts_per_month", 1, 60, "عدد القطع"), whole("shoots_per_month", 0, 12, "عدد الجلسات")]);
+    const reels = whole("reels", 0, 60, "عدد الريلز"), designs = whole("designs", 0, 60, "عدد التصميمات");
+    if (reels + designs < 1 || reels + designs > 60) throw new flow.RuleError("مجموع الريلز والتصميمات لازم يكون من 1 لـ 60.");
+    await run("insert into packages (name, description, price, currency, period, posts_per_month, shoots_per_month, level, reels_per_month) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+      [name, field(form, "description", 500), whole("price", 1, 10_000_000, "السعر"), currency, period, reels + designs, whole("shoots_per_month", 0, 12, "عدد الجلسات"), whole("level", 1, 3, "المستوى"), reels]);
   }, "الباقة اتضافت.");
 }
 export async function removePackage(_: ActionState, form: FormData) {
@@ -194,4 +203,16 @@ export async function removePackage(_: ActionState, form: FormData) {
 export async function savePaymentInfo(_: ActionState, form: FormData) {
   await requireAdmin();
   return perform(async () => { await run("update settings set payment_info = $1", [field(form, "payment_info", 2000)]); });
+}
+export async function addMedia(_: ActionState, form: FormData) {
+  await requireAdmin();
+  return perform(async () => flow.addMedia(project(form), field(form, "kind"), await picture(form), field(form, "note", 300)), "اترفعت.");
+}
+export async function removeMedia(_: ActionState, form: FormData) {
+  await requireAdmin();
+  return perform(async () => { await flow.removeMedia(uuid(form), project(form)); });
+}
+export async function saveColors(_: ActionState, form: FormData) {
+  await requireAdmin();
+  return perform(() => flow.saveColors(project(form), [field(form, "main"), field(form, "second")]));
 }

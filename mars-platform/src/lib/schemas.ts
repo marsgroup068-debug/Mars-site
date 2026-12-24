@@ -52,6 +52,7 @@ export const InterviewTurn = z.object({
   reply: text.describe("الرسالة اللي العميل هيقراها"),
   brief: z.array(z.object({ key: z.enum(BRIEF_FIELDS.map((f) => f.key) as [BriefKey, ...BriefKey[]]), value: text }))
     .describe("بس الخانات اللي اتعرفت أو اتغيرت من آخر رسالة. القيمة كاملة، مش الزيادة بس"),
+  level: z.enum(["1", "2", "3"]).nullable().describe("مستوى النشاط لو بقى واضح من كلامه، وإلا null"),
 });
 export type InterviewTurn = z.infer<typeof InterviewTurn>;
 
@@ -131,7 +132,7 @@ export const Execution = z.object({
 export type Execution = z.infer<typeof Execution>;
 
 export const Plan = Analysis.extend(Direction.shape).extend(Execution.shape).extend({
-  start: text, currency: text, demo: z.boolean(),
+  start: text, currency: text, demo: z.boolean(), level: whole.optional(),
   fee: z.number().nullable().describe("اشتراك مارس عن الـ 90 يوم"),
 });
 export type Plan = z.infer<typeof Plan>;
@@ -151,20 +152,35 @@ export type ShortPlan = z.infer<typeof ShortPlan>;
 export type Strategy = Plan | ShortPlan;
 export const isPlan = (s: Strategy): s is Plan => "decision" in s;
 
+/** The words and choices of a design. The site draws the picture, so every line has to fit on it. */
+export const Design = z.object({
+  style: z.enum(["color", "light", "dark"]).describe("color خلفية بلون البراند، light خلفية فاتحة، dark خلفية غامقة"),
+  photo: text.nullable().describe("كود صورة من client_photos زي p1، أو null لو مفيش صورة مناسبة"),
+  slides: z.array(z.object({
+    big: text.describe("رقم أو كلمة واحدة تتكتب كبيرة جدا، أو فاضي"),
+    title: text.describe("لحد 8 كلمات"),
+    lines: list.describe("لحد 4 سطور، كل سطر لحد 9 كلمات. فاضية لو العنوان كفاية"),
+  })).describe("شريحة واحدة للتصميم وغلاف الريل، ومن 3 لـ 7 للكاروسيل"),
+  cta: text.describe("الخطوة المطلوبة في 2 لـ 4 كلمات، أو فاضي"),
+});
+export type Design = z.infer<typeof Design>;
+
 export const ContentFields = z.object({
   platform: z.enum(PLATFORMS),
   format: z.enum(FORMATS),
   pillar: text, title: text,
   hook: text.describe("أول جملة أو أول 3 ثواني"),
-  script: text.describe("السكريبت كامل للريل، أو النص المكتوب على كل سلايد للتصميم"),
+  script: text.describe("السكريبت كامل للريل. فاضي للتصميم والكاروسيل لأن نصهم في design"),
   caption: text,
   hashtags: z.array(text),
-  design_brief: text.describe("توجيه واضح للمصمم أو المونتير"),
+  design_brief: text.describe("توجيه واضح للمونتير. فاضي للتصميم والكاروسيل"),
   needs_shoot: z.boolean(),
   shot_list: z.array(text).describe("اللقطات المطلوبة، فاضية لو مفيش تصوير"),
+  design: Design.nullable(),
 });
 export type ContentFields = z.infer<typeof ContentFields>;
-export const ContentMonth = z.object({
-  items: z.array(ContentFields.extend({ day: z.number().int().describe("من 1 لـ 30") })),
-});
-export type ContentMonth = z.infer<typeof ContentMonth>;
+/** What the writer returns: a piece always comes with its design, or the cover for a reel. */
+export const ContentDraft = ContentFields.extend({ design: Design });
+export type ContentDraft = z.infer<typeof ContentDraft>;
+export const ContentBatch = z.object({ items: z.array(ContentDraft) });
+export type ContentBatch = z.infer<typeof ContentBatch>;

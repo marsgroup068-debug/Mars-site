@@ -11,10 +11,11 @@ const flow = await import("../src/lib/workflow");
 const { cairoTime } = await import("../src/lib/dates");
 const { BRIEF_FIELDS, Plan, isPlan } = await import("../src/lib/schemas");
 const math = await import("../src/lib/plan");
+const { slots } = await import("../src/lib/levels");
 
 const rejects = (p: Promise<unknown>, text: RegExp) => assert.rejects(p, (e: Error) => e instanceof flow.RuleError && text.test(e.message));
 const soon = () => new Date(Date.now() + 86_400_000);
-const plan = { status: "active" as const, package_name: "تجربة", posts_per_month: 6, shoots_per_month: 1, starts_on: "2027-01-31" };
+const plan = { status: "active" as const, package_name: "تجربة", level: 1, posts_per_month: 6, reels_per_month: 3, shoots_per_month: 1, starts_on: "2027-01-31" };
 const full = Object.fromEntries(BRIEF_FIELDS.map((f) => [f.key, `قيمة ${f.key}`]));
 
 async function client() {
@@ -173,7 +174,7 @@ const autopilot = () => run("update settings set team_review = false");
 async function paid() {
   await autopilot();
   const id = await client();
-  const pack = (await one<{ id: string }>("insert into packages (name, price, period, posts_per_month, shoots_per_month) values ('اختبار', 100, 'quarter', 6, 1) returning id"))!.id;
+  const pack = (await one<{ id: string }>("insert into packages (name, price, period, level, posts_per_month, reels_per_month, shoots_per_month) values ('اختبار', 100, 'quarter', 2, 6, 2, 1) returning id"))!.id;
   await rejects(flow.submitPayment(id, pack, "01000000000", "123"), /ملف/);
   await flow.saveBrief(id, full);
   await flow.completeBrief(id);
@@ -284,4 +285,56 @@ test("reopening the questions lets the client answer more, then writes a new pla
   assert.deepEqual([second.version, second.status], [2, "client_review"]);
   await flow.answerStrategy(second.id, id, true, "");
   await rejects(flow.reopenBrief(id), /معتمدة/);
+});
+
+test("the package decides how many reels and designs a month has, and every piece has a design", async () => {
+  const id = await client();
+  await flow.saveBrief(id, full);
+  await flow.completeBrief(id);
+  await flow.runJob((await flow.saveSubscription(id, { ...plan, posts_per_month: 35, reels_per_month: 20 }))!);
+  const s = (await flow.latestStrategy(id))!;
+  assert.ok(isPlan(s.data) && s.data.level === 1);
+  assert.equal(s.data.content.mix.find((m) => m.format === "ريل")!.count, 20);
+  assert.equal(s.data.content.mix.reduce((n, m) => n + m.count, 0), 35);
+  await flow.sendStrategy(s.id, id);
+  await flow.runJob((await flow.answerStrategy(s.id, id, true, ""))!);
+  const items = await flow.getItems(id);
+  assert.deepEqual([items.length, items.filter((i) => i.format === "ريل").length], [35, 20]);
+  assert.ok(items.every((i) => i.design!.slides.length && i.caption && i.hashtags.length));
+  await rejects(flow.saveSubscription(id, { ...plan, reels_per_month: 7 }), /الريلز/);
+  await flow.sendItems(id); await flow.answerItems(id, undefined, true, "");
+  await flow.markPublished(items.find((i) => i.format === "تصميم")!.id, id); // the drawn design is the final file
+  await rejects(flow.markPublished(items.find((i) => i.format === "ريل")!.id, id), /لينك/);
+});
+
+test("counts: reels are spread over the month and the mix always adds up", () => {
+  for (const [posts, reels] of [[35, 20], [26, 14], [20, 10], [1, 0], [5, 5], [60, 1]] as const) {
+    const days = slots(posts, reels);
+    assert.deepEqual([days.length, days.filter((d) => d.reel).length], [posts, reels]);
+    assert.ok(days.every((d) => d.day >= 1 && d.day <= 30));
+    for (const mix of [[], [{ format: "كاروسيل" as const, count: 9 }], [{ format: "تصميم" as const, count: 3 }, { format: "كاروسيل" as const, count: 2 }, { format: "ستوري" as const, count: 8 }]])
+      assert.equal(math.fixMix(mix, posts, reels).reduce((n, m) => n + m.count, 0), posts);
+  }
+});
+
+test("brand pictures: real images only, one logo, and no reach into another client", async () => {
+  const id = await client(), other = await client();
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(20)]);
+  await rejects(flow.addMedia(id, "photo", Buffer.from("<svg onload=alert(1)>"), ""), /مش صورة/);
+  await rejects(flow.addMedia(id, "photo", Buffer.concat([png, Buffer.alloc(1_000_000)]), ""), /كبيرة/);
+  await flow.addMedia(id, "logo", png, ""); await flow.addMedia(id, "logo", png, "");
+  await flow.addMedia(id, "photo", png, "المكان");
+  const media = await flow.getMedia(id);
+  assert.deepEqual(media.map((m) => m.kind).sort(), ["logo", "photo"]);
+  assert.equal(await flow.removeMedia(media[0]!.id, other), 0);
+  const { id: mine, items } = await withContent();
+  await flow.addMedia(mine, "photo", png, "المنتج");
+  const [photo] = await flow.getMedia(mine);
+  await rejects(flow.setPhoto(items[0]!.id, mine, media.find((m) => m.kind === "photo")!.id), /اتمسحت/); // another client's photo
+  await flow.setPhoto(items[0]!.id, mine, photo!.id);
+  assert.equal((await flow.getItems(mine))[0]!.design!.photo, photo!.id);
+  await flow.setPhoto(items[0]!.id, mine, null);
+  assert.equal((await flow.getItems(mine))[0]!.design!.photo, null);
+  await rejects(flow.saveColors(id, ["red", "#000000"]), /اللون/);
+  await flow.saveColors(id, ["#0b5d3b", "#f2c14e"]);
 });

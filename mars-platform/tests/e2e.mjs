@@ -106,16 +106,30 @@ try {
   await client.locator(".tag", { hasText: "معتمد" }).waitFor();
 
   await client.goto(`${base}/app/content`);
-  await client.locator(".items > details").nth(11).waitFor();
+  await client.locator(".items > details").nth(34).waitFor();
+  // The client's own look, then the designs drawn with it
+  await client.goto(`${base}/app/brand`);
+  await client.getByLabel(/^ملف اللوجو/).setInputFiles("public/mars-dark.png"); await press(client, "ارفع اللوجو");
+  await client.locator(".logo-plate img").waitFor();
+  await client.getByLabel("الأساسي").fill("#0b5d3b"); await client.getByLabel("المساعد").fill("#f2c14e"); await press(client, "احفظ الألوان");
+  await client.getByText("اتحفظ.").waitFor();
+  await client.getByLabel("الصورة", { exact: true }).setInputFiles(process.env.PHOTO ?? "public/mars-light.png"); await client.getByLabel("فيها إيه؟").fill("المكان من جوه"); await press(client, "ارفع الصورة");
+  await client.locator(".photos li").waitFor(); await shot(client, "07-brand"); await phone(client, "/app/brand");
+  await client.goto(`${base}/app/content`);
   const second = client.locator(".items > details").nth(1);
   await second.locator("summary").first().click();
+  await second.getByLabel("صورة التصميم").selectOption({ label: "المكان من جوه" }); await press(second, "غيّر الصورة");
+  await second.getByText("التصميم اتغير.").waitFor();
+  const [file] = await Promise.all([client.waitForEvent("download"), second.getByRole("button", { name: /^نزّل/ }).click()]);
+  assert.match(file.suggestedFilename(), /\.png$/); if (process.env.SHOTS) await file.saveAs(`${process.env.SHOTS}/download.png`);
+  await shot(client, "07-content");
   await second.getByText("محتاج تعديل", { exact: true }).click();
   await second.getByLabel("إيه اللي تحب يتغير؟").fill("خليها أقصر");
   await press(second.locator(".answer details"), "ابعت");
   await client.locator(".items", { hasText: "تعديل تجريبي: خليها أقصر" }).waitFor();
   await phone(client, "/app/content");
   await press(client, "اعتمد الكل");
-  await client.locator(".items .tag", { hasText: "معتمد" }).nth(11).waitFor();
+  await client.locator(".items .tag", { hasText: "معتمد" }).nth(34).waitFor();
 
   await admin.goto(`${base}/studio`); await admin.getByRole("link", { name: /جلسة تصوير مطلوبة/ }).first().waitFor(); await shot(admin, "08-studio");
   await phone(admin, "/studio"); await admin.goto(`${base}/studio`);
@@ -163,5 +177,5 @@ try {
   await client.getByRole("heading", { name: "أهلا عميل تجربة" }).waitFor();
 
   assert.deepEqual(problems, []);
-  console.log("journey passed");
+  console.log("journey passed", process.env.SHOTS ? JSON.stringify([emails, password]) : "");
 } finally { await browser.close(); }

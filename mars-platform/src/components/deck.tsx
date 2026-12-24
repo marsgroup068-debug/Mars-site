@@ -2,6 +2,7 @@ import "@fontsource-variable/cairo/wght.css";
 import type { ReactNode } from "react";
 import { money } from "@/lib/count";
 import { addDays, showDay } from "@/lib/dates";
+import { levelOf } from "@/lib/levels";
 import { expected, investment, monthlySales, phaseOf, salesOf, times, weekRange } from "@/lib/plan";
 import type { Plan } from "@/lib/schemas";
 import { PrintButton } from "./print-button";
@@ -47,7 +48,7 @@ export function Deck({ plan: p, name, start }: { plan: Plan; name: string; start
       <PrintButton />
       <section className="slide cover">
         <header><img src="/mars-light.png" alt="Mars Business Solutions" width={564} height={146} /><span dir="ltr">MARKETING PLAN · {start.slice(0, 4)}</span></header>
-        <div><p>الخطة التسويقية المتكاملة</p><h1><bdi>{name}</bdi> في 90 يوم</h1><p className="scope">تحليل المنافسين · SWOT · الاستراتيجية · السوشيال ميديا · الموقع · الميزانية والمبيعات</p></div>
+        <div><p>الخطة التسويقية المتكاملة</p><h1><bdi>{name}</bdi> في 90 يوم</h1>{p.level && <p>مرحلة {levelOf(p.level)!.name}: {levelOf(p.level)!.goal}</p>}<p className="scope">تحليل المنافسين · SWOT · الاستراتيجية · السوشيال ميديا · الموقع · الميزانية والمبيعات</p></div>
         <p>من {showDay(start)} لـ {showDay(last)} {last.slice(0, 4)}<br />إعداد وتنفيذ: <b>Mars Business Solutions</b></p>
       </section>
 

@@ -1,6 +1,6 @@
 import { showDay, addDays } from "../dates";
 import { occasions } from "../plan";
-import { BRIEF_FIELDS, type ContentFields } from "../schemas";
+import { BRIEF_FIELDS, type ContentDraft } from "../schemas";
 import type { Provider } from "./index";
 
 /* Fixed answers for trying the whole journey without an API key. Nothing here is AI output. */
@@ -15,7 +15,7 @@ function num(value: string | undefined, otherwise: number): number {
 export const demo: Provider = {
   async interview(_system, history, brief) {
     const missing = BRIEF_FIELDS.filter((f) => !brief[f.key]);
-    return { value: { brief: missing[0] ? [{ key: missing[0].key, value: history.at(-1)!.content }] : [],
+    return { value: { level: missing[1] ? null : "1", brief: missing[0] ? [{ key: missing[0].key, value: history.at(-1)!.content }] : [],
       reply: missing[1]?.ask ?? "كده الصورة كملت. راجع الملف، ولو كله تمام اضغط \"اعتمد الملف\"." } };
   },
 
@@ -79,8 +79,8 @@ export const demo: Provider = {
     } };
   },
 
-  async execution(_prompt, { brief: b, posts_per_month: n, shoots_per_month }) {
-    const reels = Math.ceil(n / 3), designs = Math.floor((n - reels) / 2);
+  async execution(_prompt, { brief: b, posts_per_month: n, reels_per_month: reels, shoots_per_month }) {
+    const designs = Math.floor((n - reels) / 2);
     const week = (i: number) => i === 0 ? ["تصوير أول دفعة، وتجهيز الردود الجاهزة", "تركيب التتبع وتجهيز الحملات"]
       : i <= 4 ? [["ريل تعريفي وأكتر سؤال بيتسأل", "من جوه المكان وكواليس الشغل", "أول تجربة عميل", "مراجعة الشهر وتكرار الأنجح"][i - 1]!, i === 2 ? "إعادة ضبط بعد 14 يوم" : "وعي لجمهور جديد"]
       : i <= 9 ? [i % 2 ? "محتوى الموسم مع الأكتر مبيعا" : "مقارنة وإجابات على التردد", "إعادة استهداف اللي اتفاعل"] : [i === 13 ? "حصاد الـ 90 يوم وخطة الربع الجاي" : "ترشيحات العملاء وعرض الراجعين", "تحويل للي زار أو سأل"];
@@ -110,34 +110,31 @@ export const demo: Provider = {
     } };
   },
 
-  async content(_prompt, project, strategy, sessions) {
-    const name = project.brief.business_name ?? "المكان";
-    return { value: { items: Array.from({ length: project.posts_per_month }, (_, i) => {
-      const filmed = sessions > 0 && i % 3 === 0;
-      const pillar = strategy.pillars[i % strategy.pillars.length]!;
+  async content(_prompt, { project, strategy, sessions, slots, from, photos }) {
+    const name = project.brief.business_name ?? "المكان", styles = ["color", "light", "dark"] as const;
+    return { value: { items: slots.map(({ reel }, k): ContentDraft => {
+      const i = from + k, pillar = strategy.pillars[i % strategy.pillars.length]!, filmed = reel && sessions > 0, carousel = !reel && i % 4 === 1;
       return {
-        day: Math.min(30, 1 + Math.floor((i * 30) / project.posts_per_month)),
-        platform: i % 4 === 3 ? "TikTok" as const : "Instagram" as const,
-        format: filmed ? "ريل" as const : i % 3 === 1 ? "كاروسيل" as const : "تصميم" as const,
-        pillar: pillar.name,
-        title: `${pillar.name}: فكرة ${i + 1}`,
-        hook: "أول سؤال بنسمعه كل يوم...",
-        script: filmed
-          ? `مشهد 1: لقطة قريبة من جوه ${name}.\nالصوت: "أول سؤال بنسمعه كل يوم هو..."\n\nمشهد 2: حد من الفريق بيجاوب للكاميرا.\n\nمشهد 3: النتيجة، والعنوان على الشاشة.`
-          : "سلايد 1: السؤال.\nسلايد 2: الإجابة في سطر.\nسلايد 3: كلمنا نساعدك.",
+        platform: i % 4 === 3 ? "TikTok" : "Instagram", format: reel ? "ريل" : carousel ? "كاروسيل" : "تصميم",
+        pillar: pillar.name, title: `${pillar.name}: فكرة ${i + 1}`, hook: "أول سؤال بنسمعه كل يوم...",
+        script: reel ? `مشهد 1: لقطة قريبة من جوه ${name}.\nالصوت: "أول سؤال بنسمعه كل يوم هو..."\n\nمشهد 2: حد من الفريق بيجاوب للكاميرا.\n\nمشهد 3: النتيجة، والعنوان على الشاشة.` : "",
         caption: `عندك نفس السؤال؟ اكتبه في التعليقات وفريق ${name} هيرد عليك.`,
         hashtags: ["#تجربة", "#مصر", "#القاهرة", "#محتوى_تجريبي"],
-        design_brief: filmed ? "قطع سريع، ترجمة على الشاشة، موسيقى هادية." : "استخدم قالب الأسئلة، والنص في النص بخط كبير.",
-        needs_shoot: filmed,
-        shot_list: filmed ? ["لقطة واسعة للمكان", "لقطة قريبة للتفاصيل", "حد من الفريق بيتكلم للكاميرا"] : [],
+        design_brief: reel ? "قطع سريع، ترجمة على الشاشة، موسيقى هادية." : "",
+        needs_shoot: filmed, shot_list: filmed ? ["لقطة واسعة للمكان", "لقطة قريبة للتفاصيل", "حد من الفريق بيتكلم للكاميرا"] : [],
+        design: {
+          style: styles[i % 3]!, photo: photos.length && i % 2 === 0 ? photos[i % photos.length]! : null, cta: reel ? "" : "ابعتلنا رسالة",
+          slides: carousel ? [{ big: "", title: "3 حاجات اسأل عنها قبل ما تشتري", lines: [] }, { big: "1", title: "السعر شامل إيه؟", lines: ["اسأل عن التوصيل والضمان"] },
+            { big: "2", title: "لو ما عجبنيش؟", lines: ["اتأكد من سياسة الاستبدال"] }, { big: "3", title: "مين هيرد عليا بعد البيع؟", lines: ["رقم واضح", "ورد في نفس اليوم"] }]
+            : reel ? [{ big: "", title: "أول سؤال بنسمعه كل يوم", lines: [] }]
+            : i % 3 === 0 ? [{ big: "15", title: "دقيقة وبنرد على رسالتك", lines: ["في مواعيد الشغل كل يوم"] }] : [{ big: "", title: `ليه الناس بترجع لـ ${name}؟`, lines: ["نفس المستوى كل مرة", "سعر واضح من الأول", "حد بيرد عليك"] }],
+        },
       };
     }) } };
   },
 
   async rewrite(_prompt, item, instructions) {
-    const { platform, format, pillar, title, hook, script, caption, hashtags, design_brief, needs_shoot, shot_list } = item;
-    const value: ContentFields = { platform, format, pillar, title, hook, script, hashtags, design_brief, needs_shoot, shot_list,
-      caption: `${caption}\n\n(تعديل تجريبي: ${instructions})` };
-    return { value };
+    const design = item.design ?? { style: "color" as const, photo: null, slides: [{ big: "", title: item.title, lines: [] }], cta: "" };
+    return { value: { ...item, design, caption: `${item.caption}\n\n(تعديل تجريبي: ${instructions})` } };
   },
 };

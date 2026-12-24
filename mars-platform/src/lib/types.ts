@@ -2,7 +2,7 @@ import type { Brief, ContentFields, Strategy } from "./schemas";
 
 export type Project = {
   id: string; owner_id: string; status: "lead" | "active" | "paused"; package_name: string;
-  posts_per_month: number; shoots_per_month: number; starts_on: string | null;
+  level: number; suggested_level: number | null; posts_per_month: number; reels_per_month: number; shoots_per_month: number; starts_on: string | null; colors: string[];
   brief: Brief; brief_completed_at: Date | null; created_at: Date;
 };
 export type Message = { id: string; role: "user" | "assistant"; content: string };
@@ -21,12 +21,13 @@ export type Shoot = {
 };
 export type Channel = { id: string; platform: string; url: string; access: "none" | "granted" | "verified" };
 export type Resource = { id: string; project_id: string | null; kind: "design" | "editing"; title: string; url: string; notes: string };
+export type Media = { id: string; kind: "logo" | "photo"; note: string };
 export type Settings = { playbook: string; meta_business_id: string; team_review: boolean; payment_info: string };
-export type Offer = { name: string; description: string; price: number; currency: string; period: "month" | "quarter"; posts_per_month: number; shoots_per_month: number };
+export type Offer = { name: string; description: string; price: number; currency: string; period: "month" | "quarter"; level: number; posts_per_month: number; reels_per_month: number; shoots_per_month: number };
 export type Package = Offer & { id: string; active: boolean };
 export type Payment = {
   id: string; project_id: string; package_name: string; amount: number; currency: string; period: "month" | "quarter";
-  posts_per_month: number; shoots_per_month: number; phone: string; reference: string; status: "pending" | "confirmed" | "rejected"; created_at: Date;
+  level: number; posts_per_month: number; reels_per_month: number; shoots_per_month: number; phone: string; reference: string; status: "pending" | "confirmed" | "rejected"; created_at: Date;
 };
 export type Job = {
   id: string; project_id: string; kind: "interview" | "support" | "strategy" | "content" | "rewrite"; lock_key: string;

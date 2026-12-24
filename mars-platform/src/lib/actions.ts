@@ -25,6 +25,12 @@ export function uuid(form: FormData, name = "id"): string {
   if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(v)) throw new RuleError("الطلب مش صحيح. حدّث الصفحة.");
   return v;
 }
+/** An uploaded picture as bytes. Its type is checked where it is stored. */
+export async function picture(form: FormData): Promise<Buffer> {
+  const f = form.get("file");
+  if (!(f instanceof Blob) || !f.size) throw new RuleError("اختار صورة.");
+  return Buffer.from(await f.arrayBuffer());
+}
 /** Only http(s) links are stored, so a saved link can never run script when opened. */
 export function link(form: FormData, name = "url"): string {
   let v = field(form, name, 2000);

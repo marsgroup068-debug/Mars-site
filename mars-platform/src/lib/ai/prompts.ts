@@ -1,7 +1,9 @@
 import { addDays, showDay, today } from "../dates";
+import { LEVELS, levelOf } from "../levels";
 import { essentials, occasions, weekRange } from "../plan";
 import { BRIEF_GROUPS, type Analysis, type Brief, type ContentFields, type Direction, type Plan, type Strategy } from "../schemas";
 import type { Project } from "../types";
+import type { Batch } from "./index";
 
 const fields = BRIEF_GROUPS.map((g) => `${g.name}:\n${g.fields.map((f) => `- ${f.key}: ${f.label}${f.required ? " (أساسي)" : ""}. مثال للسؤال: ${f.ask}`).join("\n")}`).join("\n\n");
 
@@ -27,6 +29,9 @@ ${fields}
 الأرقام أهم حاجة في الخطة: متوسط الطلب، عدد الطلبات، عدد المتابعين، ميزانية الإعلانات. لو العميل مش فاكر الرقم اقترح عليه طريقة يقدّره بيها، ولو لسه مش عارف سجل "العميل مش عارف" وكمّل من غير ضغط. ما تسجلش رقم من عندك.
 المنافسين لازم بالاسم واللينك. لو العميل مش عارف منافسين، اسأله عملاءه بيقارنوه بمين.
 لما كل الأساسيات تكتمل وتكون سألت عن الباقي، لخص اللي فهمته في كام سطر وقوله يراجع الملف ويضغط "اعتمد الملف".
+
+من كلامه حدد مستوى النشاط في level، من غير ما تسأله عنه أو تقوله إنك بتقيّمه:
+${LEVELS.map((l) => `- ${l.level}: ${l.fit}`).join("\n")}
 
 ما تطلبش باسورد أو بيانات دفع أبدا. ربط الحسابات بيتم من صفحة "الحسابات" بصلاحيات شريك؛ لو العميل كتب باسورد، قوله يغيره فورا وما تسجلوش في الملف.
 ما توعدش بنتائج أو أسعار أو مواعيد؛ دي بيرد عليها فريق مارس.
@@ -71,6 +76,11 @@ export function researchPrompt(p: Project): { system: string; user: string } {
   };
 }
 
+/** What this client's level is for. It steers the goals of the plan and the content. */
+function stage(p: Project) {
+  const l = levelOf(p.level)!;
+  return data("business_level", `المستوى ${l.level} من 3: ${l.name}. الهدف: ${l.goal}.\n${l.brief}`);
+}
 const base = (x: PlanInput) => [
   data("client_brief", x.project.brief),
   x.research && data("web_research", x.research),
@@ -80,7 +90,8 @@ const base = (x: PlanInput) => [
 الأسبوع 0 (تجهيز): ${weekRange(x.start, 0)}
 ${Array.from({ length: 13 }, (_, i) => `الأسبوع ${i + 1}: ${weekRange(x.start, i + 1)}`).join("\n")}
 مناسبات قريبة: ${occasions(addDays(x.start, -7), 125).map((o) => `${o.name} ${showDay(o.date)}`).join("، ") || "مفيش"}`),
-  data("package", `${x.project.posts_per_month} قطعة محتوى في الشهر، وفيها لحد ${x.project.shoots_per_month} جلسة تصوير في الشهر. العملة: ${x.currency}. اشتراك مارس عن الـ 90 يوم: ${x.fee ?? "مش متسجل، فما تذكروش"}.`),
+  stage(x.project),
+  data("package", `${x.project.posts_per_month} قطعة محتوى في الشهر: ${x.project.reels_per_month} ريل و${x.project.posts_per_month - x.project.reels_per_month} تصميم أو كاروسيل، وفيها لحد ${x.project.shoots_per_month} جلسة تصوير في الشهر. العملة: ${x.currency}. اشتراك مارس عن الـ 90 يوم: ${x.fee ?? "مش متسجل، فما تذكروش"}.`),
 ];
 const pick = (previous: Plan, shape: object) => Object.fromEntries(Object.keys(shape).map((k) => [k, previous[k as keyof Plan]]));
 /** One part of the plan. On a revision the writer gets its earlier text and changes only what was asked. */
@@ -114,7 +125,7 @@ export const directionPrompt = (x: PlanInput, analysis: Analysis, shape: object)
 - الاستثمار: التزم بميزانية الإعلانات اللي العميل قالها، ووزعها على الشهور حسب المواسم. اللي داخل هو اللي في الباقة: الخطة، المحتوى، التصوير، التصميم والمونتاج، الإشراف على الإعلانات. لو العميل محتاج موقع اكتبه في "مش داخل" ومن غير سعر.`);
 
 export const executionPrompt = (x: PlanInput, analysis: Analysis, direction: Direction, shape: object) => part(x, shape, { part_1: analysis, part_2: direction }, `اكتب الجزء التالت: هنوصل إزاي؟
-- المحتوى: مجموع القطع في mix لازم يساوي ${x.project.posts_per_month} في الشهر. المحاور خادمة للكلمة اللي بنمتلكها.
+- المحتوى: مجموع القطع في mix لازم يساوي ${x.project.posts_per_month} في الشهر: ${x.project.reels_per_month} ريل، والباقي تصميم وكاروسيل. من غير ستوري. المحاور خادمة للكلمة اللي بنمتلكها.
 - القنوات: اللي الجمهور عليها فعلا، مش كلها.
 - أفكار الريلز: 6، كل واحدة بهوك مكتوب بالكلام اللي هيتقال، وتتصور في مكان العميل.
 - الأسابيع: 14 صف بالترتيب من 0 لـ 13، ماشية مع المراحل والمواسم وفصول الفكرة. كل صف خطوة محددة، مش "نشر محتوى". ما تكتبش تواريخ جوه النص؛ بتظهر لوحدها.
@@ -125,39 +136,49 @@ export const executionPrompt = (x: PlanInput, analysis: Analysis, direction: Dir
 - الخطوات الجاية: اللي محتاجينه من العميل، وأولها اللي في assumptions.`);
 
 const craft = `كل قطعة تكون جاهزة للتنفيذ: السكريبت مكتوب كامل بالكلام اللي هيتقال وتوجيه المشهد، مش وصف لفكرة. الهوك يشد من أول ثانية من غير مبالغة. الكابشن فيه خطوة واضحة للمتابع. من 4 لـ 8 هاشتاجات بعلامة #، منها محلي ومتخصص.
-المحتوى المتصور بتصوره الوكالة في جلسة مع العميل، فخلي قائمة اللقطات عملية وتتنفذ في مكان العميل. التصميمات بتتعمل على قوالب جاهزة، فخلي النص عليها قصير.`;
+المحتوى المتصور بتصوره الوكالة في جلسة مع العميل، فخلي قائمة اللقطات عملية وتتنفذ في مكان العميل. 
+التصميم بيترسم لوحده من خانة design بألوان ولوجو العميل، وده اللي هيتنشر، فاكتب فيها النص النهائي نفسه مش وصف ليه. للريل اكتب الغلاف بتاعه. نوّع بين color وlight وdark. ما تكررش الكابشن على التصميم، وما تستخدمش إيموجي جوه design. الصورة اختارها من client_photos بس لو وصفها مناسب للموضوع.`;
 
-export function contentPrompt(p: Project, playbook: string, resources: string, strategy: Strategy, month: number, sessions: number, earlier: string[]) {
+type Photo = { code: string; note: string };
+const pictures = (photos: Photo[]) => data("client_photos", photos.map((x) => `${x.code}: ${x.note || "من غير وصف"}`).join("\n") || "مفيش صور، فخلي photo بـ null");
+
+export function contentPrompt(b: Batch, x: { playbook: string; resources: string; month: number; photos: Photo[]; earlier: string[] }) {
+  const p = b.project, reels = b.slots.filter((s) => s.reel).length;
   return {
-    system: `إنت كاتب محتوى وسكريبتات في وكالة تسويق. بتجهز محتوى شهر كامل من خطة معتمدة.
+    system: `إنت كاتب محتوى وسكريبتات في وكالة تسويق. بتجهز محتوى شهر كامل من خطة معتمدة، على دفعات.
 ${writing}
-${craft}${agency(playbook)}`,
+${craft}${agency(x.playbook)}`,
     user: [
       data("client_brief", p.brief),
-      data("approved_plan", essentials(strategy)),
-      resources && data("agency_resources", resources),
-      earlier.length > 0 && data("earlier_titles", earlier.join("\n")),
-      `جهز محتوى الشهر ${month}: ${p.posts_per_month} قطعة بالظبط، موزعة على أيام من 1 لـ 30 ومتنوعة بين المحاور بنسبها، وماشية مع أسابيع الشهر ده في الخطة. ${sessions > 0
-        ? `عندنا ${sessions} جلسة تصوير الشهر ده، فجمّع المحتوى المتصور بحيث يتصور فيها.`
-        : "الشهر ده من غير تصوير، فخلي needs_shoot بـ false في كل القطع."}${earlier.length ? " ما تكررش الأفكار السابقة." : ""}`,
+      stage(p),
+      data("approved_plan", essentials(b.strategy)),
+      x.resources && data("agency_resources", x.resources),
+      pictures(x.photos),
+      x.earlier.length > 0 && data("earlier_titles", x.earlier.join("\n")),
+      `اكتب ${b.slots.length} قطعة من محتوى الشهر ${x.month}، بنفس ترتيب القايمة دي بالظبط:
+${b.slots.map((s, i) => `${i + 1}. يوم ${s.day}: ${s.reel ? "ريل" : "تصميم أو كاروسيل"}`).join("\n")}
+
+نوّع بين المحاور بنسبها، وامشي مع أسابيع الشهر ده في الخطة. ${reels === 0 ? "" : b.sessions > 0
+        ? `عندنا ${b.sessions} جلسة تصوير الشهر كله، فخلي الريلز المتصورة تتجمع فيها. الريلز اللي ينفع تتعمل من صور أو نص متحرك أو تسجيل بالموبايل خلي needs_shoot فيها بـ false.`
+        : "الشهر ده من غير تصوير، فالريلز كلها من صور أو نص متحرك أو تسجيل بالموبايل، وneeds_shoot بـ false."}${x.earlier.length ? " ما تكررش الأفكار السابقة." : ""}`,
     ].filter(Boolean).join("\n\n"),
   };
 }
 
-export function rewritePrompt(p: Project, playbook: string, strategy: Strategy, item: ContentFields, instructions: string) {
+export function rewritePrompt(p: Project, playbook: string, strategy: Strategy, item: ContentFields, photos: Photo[], instructions: string) {
   return {
     system: `إنت كاتب محتوى في وكالة تسويق، وبتعدل قطعة محتوى واحدة حسب ملاحظة عليها.
 ${writing}
 ${craft}
-غيّر اللي الملاحظة محتاجاه، وسيب الباقي زي ما هو.${agency(playbook)}`,
-    user: [data("client_brief", p.brief), data("approved_plan", essentials(strategy)), data("item", item), data("requested_changes", instructions)].join("\n\n"),
+غيّر اللي الملاحظة محتاجاه، وسيب الباقي زي ما هو. ألوان البراند واللوجو بيتغيروا من صفحة "الهوية والصور" مش من هنا.${agency(playbook)}`,
+    user: [data("client_brief", p.brief), stage(p), data("approved_plan", essentials(strategy)), pictures(photos), data("item", item), data("requested_changes", instructions)].join("\n\n"),
   };
 }
 
 export function supportSystem(playbook: string, context: Record<string, unknown>): string {
   return `إنت مدير حساب العميل في "مارس بزنس سوليوشن"، وبتكلمه في شات الموقع طول مدة الشغل. إنت مساعد ذكاء اصطناعي، ولو سألك قوله كده بوضوح. فريق مارس البشري بينزل التصوير وبيتابع معاه.
 
-رد بلهجة العميل، بشكل قصير ومباشر، ومن بيانات حسابه اللي تحت بس. لو الإجابة مش فيها قول إنك مش عارف وابعت سؤاله للفريق. وضّحله الخطوة الجاية ومن أنهي صفحة: الخطة، المحتوى، التصوير، الحسابات، الاشتراك.
+رد بلهجة العميل، بشكل قصير ومباشر، ومن بيانات حسابه اللي تحت بس. لو الإجابة مش فيها قول إنك مش عارف وابعت سؤاله للفريق. وضّحله الخطوة الجاية ومن أنهي صفحة: الخطة، المحتوى، الهوية والصور، التصوير، الحسابات، الاشتراك.
 
 تقدر تنفذ حاجة واحدة في كل رد عن طريق action:
 - change_plan: لما يطلب تعديل في الخطة، وحالتها client_review. الذكاء الاصطناعي هيكتب نسخة جديدة.
