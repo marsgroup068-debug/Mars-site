@@ -97,7 +97,7 @@ await go(boss, "/"); await boss.getByText("محتوى مستني مراجعتك"
 await go(boss, `/content/${reel}`); await click(boss, "اعتمده وابعته للعميل"); await toast(boss, "عند العميل");
 const share = new URL(await url(boss)).pathname, guest = await person(true);
 await go(guest, share); await guest.getByText("سر الكبدة").waitFor(); assert.equal(await guest.getByText("الشيف بيحكي السر").count(), 0, "the internal idea is not shown to the client");
-await guest.screenshot({ path: `${SHOTS}m-client.png`, fullPage: true });
+await guest.screenshot({ path: `${SHOTS}m-client-page.png`, fullPage: true });
 await fill(guest, "محتاج تعديل", { note: "كبّر اللوجو" }, "ابعت التعديل", { ok: "وصلنا التعديل" });
 await go(karim, `/content/${reel}`); await karim.getByText("كبّر اللوجو").first().waitFor(); await click(karim, "ابعته للمراجعة"); await toast(karim, "مراجعة");
 await go(boss, `/content/${reel}`); await click(boss, "اعتمده وابعته للعميل"); await toast(boss, "عند العميل");
@@ -143,7 +143,7 @@ assert.equal(await val("select total from invoices order by id desc limit 1"), 1
 const inv = await val("select id from invoices order by id limit 1"); await go(boss, `/invoices/${inv}`);
 await fill(boss, "سجّل دفعة", { amount: 99999, account_id: "الخزنة" }, "سجّل الدفعة", { error: "المتبقي" }); await dlg(boss).locator("[name=amount]").fill("7000"); await click(boss, "سجّل الدفعة", dlg(boss)); await toast(boss, "الدفعة اتسجلت");
 assert.equal(await boss.getByRole("button", { name: "الغي الفاتورة" }).count(), 0); await boss.screenshot({ path: `${SHOTS}invoice.png`, fullPage: true });
-await go(guest, `/i/${await val("select token from invoices where id = $1", [inv])}`); await guest.getByText("5,000 ج.م").first().waitFor(); await guest.screenshot({ path: `${SHOTS}m-invoice.png`, fullPage: true });
+await go(guest, `/i/${await val("select token from invoices where id = $1", [inv])}`); await guest.getByText("5,000 ج.م").first().waitFor(); await guest.screenshot({ path: `${SHOTS}m-invoice-page.png`, fullPage: true });
 await go(boss, "/finance");
 await fill(boss, "مصروف", { amount: 1500, category_id: "مواصلات", account_id: "الخزنة", client_id: "مطعم البلد", note: "=أوبر" }, "سجّل", { ok: "الحركة اتسجلت" });
 await fill(boss, "دخل", { amount: 3000, category_id: "ميزانية إعلانات من عميل", account_id: "الخزنة", client_id: "مطعم البلد" }, "سجّل", { ok: "الحركة اتسجلت" });
