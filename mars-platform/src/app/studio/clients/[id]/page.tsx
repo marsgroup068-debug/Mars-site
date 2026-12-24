@@ -13,8 +13,8 @@ import { showDateTime } from "@/lib/dates";
 import { FORMATS, isFilm, PLATFORMS } from "@/lib/schemas";
 import { requireAdmin } from "@/lib/session";
 import type { Channel, Item, Job, Project, Resource, Shoot } from "@/lib/types";
-import { money, pieces } from "@/lib/count";
-import { getItems, getMedia, pendingPayment, getMessages, getProject, itemsToShoot, latestJobs, latestStrategy, missingFields } from "@/lib/workflow";
+import { money, pieces, reelsCount } from "@/lib/count";
+import { getFilming, getItems, getMedia, pendingPayment, getMessages, getProject, itemsToShoot, latestJobs, latestStrategy, missingFields } from "@/lib/workflow";
 import * as act from "../../actions";
 
 export const metadata: Metadata = { title: "ملف عميل" };
@@ -213,9 +213,13 @@ function DesignFields({ design: d, brand }: { design: Item["design"]; brand: Bra
 }
 
 async function Shoots({ p }: { p: Project }) {
-  const [shoots, waiting, items] = await Promise.all([rows<Shoot>("select * from shoots where project_id = $1 order by starts_at desc", [p.id]), itemsToShoot(p.id), getItems(p.id)]);
+  const [shoots, waiting, items, filming] = await Promise.all([rows<Shoot>("select * from shoots where project_id = $1 order by starts_at desc", [p.id]), itemsToShoot(p.id), getItems(p.id), getFilming(p.id)]);
   return (
     <>
+      {filming.pending && <div className="notice"><h2>حجز تصوير مستني تأكيد</h2><p><b>{reelsCount(filming.pending.reels)}</b>، {money(filming.pending.price, filming.pending.currency)}<br />رقم العملية: <bdi>{filming.pending.reference}</bdi></p>
+        <div className="row"><ActionForm action={act.answerBooking} submit="فلوس التصوير وصلت" ask="اتأكدت إن المبلغ وصل فعلا؟"><Id p={p} id={filming.pending.id} /><input type="hidden" name="arrived" value="yes" /></ActionForm>
+          <ActionForm action={act.answerBooking} submit="ما وصلتش" tone="danger" ask="ترفض الحجز؟ العميل هيقدر يبعت تاني."><Id p={p} id={filming.pending.id} /></ActionForm></div></div>}
+      {filming.left > 0 && <p className="notice">مدفوع {reelsCount(filming.left)} كمان، ومستنيين العميل يعتمد سكريبتاتهم.</p>}
       {waiting.length > 0 && <section><h2>محتاجين جلسة تصوير</h2>
         <ul>{waiting.map((i) => <li key={i.id}><b>{i.title}</b>: {i.shot_list.join("، ")}</li>)}</ul>
         <ActionForm action={act.proposeShoot} submit="اقترح الميعاد على العميل" className="stack narrow"><Id p={p} />
@@ -223,7 +227,7 @@ async function Shoots({ p }: { p: Project }) {
           <label>المكان<input name="location" required maxLength={500} defaultValue={p.brief.location ?? ""} /></label>
           <label>العميل يجهز إيه<textarea name="notes" rows={3} maxLength={2000} /></label>
         </ActionForm></section>}
-      {!waiting.length && !shoots.length && <Empty title="مفيش تصوير مطلوب"><p>لما العميل يعتمد محتوى محتاج تصوير هيظهر هنا.</p></Empty>}
+      {!waiting.length && !shoots.length && !filming.pending && !filming.left && <Empty title="مفيش تصوير مطلوب"><p>لما العميل يحجز تصوير هيظهر هنا.</p></Empty>}
       {shoots.map((s) => (
         <section className="shoot" key={s.id}><div className="title"><h2>{showDateTime(s.starts_at)}</h2><Tag status={s.status} /></div>
           <p><b>المكان:</b> {s.location}</p>{s.notes && <p><b>العميل يجهز:</b> {s.notes}</p>}

@@ -12,7 +12,7 @@ export type StrategyRow = {
 };
 export type Item = ContentFields & {
   id: string; project_id: string; shoot_id: string | null; month: number; scheduled_on: string;
-  asset_url: string; client_note: string;
+  asset_url: string; client_note: string; booked: boolean;
   status: "draft" | "client_review" | "changes_requested" | "approved" | "published";
 };
 export type ScriptVersion = { id: string; hook: string; reel: Reel | null; script: string; created_at: Date };
@@ -30,6 +30,8 @@ export type Payment = {
   id: string; project_id: string; package_name: string; amount: number; currency: string; period: "month" | "quarter";
   level: number; posts_per_month: number; reels_per_month: number; shoots_per_month: number; phone: string; reference: string; status: "pending" | "confirmed" | "rejected"; created_at: Date;
 };
+export type ShootPack = { id: string; reels: number; price: number; currency: string };
+export type Booking = ShootPack & { project_id: string; reference: string; status: "pending" | "confirmed" | "rejected" };
 export type Job = {
   id: string; project_id: string; kind: "interview" | "support" | "strategy" | "content" | "rewrite"; lock_key: string;
   params: { instructions?: string; month?: number; itemId?: string; auto?: boolean }; status: "running" | "done" | "failed"; error: string; step: string;

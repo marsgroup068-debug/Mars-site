@@ -217,3 +217,4 @@ details.shoot { background: #fff; border: 0; border-radius: 10px; margin-top: 16
 .packages label { background: #fff; }
 .decide .answer details { flex: 0 0 auto; padding: 0; } .decide .answer summary { padding-block: 8px; list-style: none; }
 @media (max-width: 860px) { .piece.drawn { grid-template-columns: minmax(0, 1fr); } .decide { gap: 8px; } .decide .answer { gap: 8px; } .decide .btn { padding-inline: 14px; } }
+.notice.good { background: #e3f3ea; }

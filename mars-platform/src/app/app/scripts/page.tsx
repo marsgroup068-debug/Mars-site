@@ -4,20 +4,22 @@ import { Answer } from "@/components/answer";
 import { ActionForm, KeepFresh } from "@/components/forms";
 import { CIRCLE, Rings } from "@/components/script-view";
 import { Empty, Tag, Working } from "@/components/ui";
+import { reelsCount } from "@/lib/count";
 import { rows } from "@/lib/db";
 import { showDateTime, showDay } from "@/lib/dates";
 import { isFilm, lengthOf, STAGES } from "@/lib/schemas";
 import { requireClient } from "@/lib/session";
 import type { Shoot } from "@/lib/types";
-import { getItems, latestJobs } from "@/lib/workflow";
+import { getFilming, getItems, latestJobs } from "@/lib/workflow";
 import { answerContent, answerShoot } from "../actions";
 
 export const metadata: Metadata = { title: "السكريبتات" };
 export default async function Page({ searchParams }: PageProps<"/app/scripts">) {
   const { project: p } = await requireClient(), wanted = (await searchParams).circle;
-  const [all, jobs, shoots] = await Promise.all([getItems(p.id), latestJobs(p.id), rows<Shoot>("select * from shoots where project_id = $1 order by starts_at desc", [p.id])]);
+  const [all, jobs, shoots, filming] = await Promise.all([getItems(p.id), latestJobs(p.id), rows<Shoot>("select * from shoots where project_id = $1 order by starts_at desc", [p.id]), getFilming(p.id)]);
   const items = all.filter((i) => i.status !== "draft" && isFilm(i.format)), waiting = items.filter((i) => i.status === "client_review");
   const circle = STAGES.find((s) => s === wanted), shown = circle ? items.filter((i) => i.reel?.stage === circle) : items;
+  const unplanned = all.filter((i) => i.booked && !i.shoot_id && !i.asset_url).length + filming.left;
   const writing = jobs.some((j) => j.kind === "content" && j.status === "running");
   return (
     <>
@@ -25,6 +27,9 @@ export default async function Page({ searchParams }: PageProps<"/app/scripts">) 
       <p className="sub">كل ريل هيتصور، من الهوك لحد الـ CTA. تقدر تعدّل أي سكريبت لحد يوم تصويره.</p>
       <Working jobs={jobs} kind="content" label="بنكتب محتوى الشهر" />
       {jobs.some((j) => j.kind === "rewrite" && j.status === "running") && <KeepFresh />}
+      {filming.pending ? <p className="notice">حجز تصوير {reelsCount(filming.pending.reels)} وصلنا، وبنأكد الدفع.</p>
+        : unplanned > 0 ? <p className="notice good">تصوير {reelsCount(unplanned)} محجوز ومدفوع. {filming.left > 0 ? "اعتمد سكريبتاتهم عشان نحدد الميعاد." : "هنبعتلك الميعاد هنا."}</p>
+        : p.shoots_per_month === 0 && items.length > 0 && <div className="toolbar"><p>صوّر بموبايلك، أو خلي فريق مارس يصور ويعمل المونتاج.</p><Link className="btn quiet" href="/app/scripts/book">احجز تصوير</Link></div>}
       {shoots.map((s) => (
         <details className="shoot" key={s.id} open={s.status !== "done"}>
           <summary><b>تصوير {showDateTime(s.starts_at)}</b><Tag status={s.status} client /></summary>
@@ -44,7 +49,7 @@ export default async function Page({ searchParams }: PageProps<"/app/scripts">) 
       {[1, 2, 3].map((m) => {
         const list = shown.filter((i) => i.month === m);
         return list.length > 0 && <section key={m}><h2>الشهر {m}</h2><ul className="lines-list">{list.map((i) => (
-          <li key={i.id}><Link href={`/app/scripts/${i.id}`}><Rings stage={i.reel?.stage} size={30} /><span><b>{i.hook}</b><small>{i.title}، {showDay(i.scheduled_on)}{i.reel && `، ${lengthOf(i.reel)} ثانية`}{!i.needs_shoot && "، من غير تصوير"}</small></span><Tag status={i.status} client /></Link></li>))}</ul></section>;
+          <li key={i.id}><Link href={`/app/scripts/${i.id}`}><Rings stage={i.reel?.stage} size={30} /><span><b>{i.hook}</b><small>{i.title}، {showDay(i.scheduled_on)}{i.reel && `، ${lengthOf(i.reel)} ثانية`}{i.needs_shoot && "، بتصوير مارس"}</small></span><Tag status={i.status} client /></Link></li>))}</ul></section>;
       })}
     </>
   );

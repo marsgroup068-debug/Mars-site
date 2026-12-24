@@ -374,3 +374,32 @@ test("scripts: every reel has one, and the client can change it until it is film
   await rejects(flow.saveScript(r.id, id, "متأخر", r.reel), /اتصور/);
   await rejects(flow.renewScript(r.id, id, ""), /اتصور/);
 });
+
+test("filming is booked apart: paid reels go to the first approved scripts, and no further", async () => {
+  await run("update settings set team_review = false");
+  const id = await client(), other = await client(), pack = (await one<{ id: string }>("insert into shoot_packs (reels, price) values (2, 1000) returning id"))!.id;
+  await flow.saveBrief(id, full); await flow.completeBrief(id);
+  await rejects(flow.bookShoot(id, pack, "1"), /مش مفعل/);
+  await flow.runJob((await flow.saveSubscription(id, { ...plan, posts_per_month: 8, reels_per_month: 4, shoots_per_month: 0 }))!);
+  await flow.runJob((await flow.answerStrategy((await flow.latestStrategy(id))!.id, id, true, ""))!);
+  const reels = async () => (await flow.getItems(id)).filter((i) => i.format === "ريل");
+  assert.ok((await reels()).every((i) => !i.needs_shoot && i.shot_list.length));
+  await flow.bookShoot(id, pack, "1"); await rejects(flow.bookShoot(id, pack, "2"), /قبل كده/);
+  const booking = (await flow.getFilming(id)).pending!;
+  await rejects(flow.answerBooking(booking.id, other, true), /اتراجع/);
+  await flow.answerBooking(booking.id, id, true); await rejects(flow.answerBooking(booking.id, id, true), /اتراجع/);
+  assert.equal((await flow.getFilming(id)).left, 2, "nothing is approved yet");
+  const [a, b, c] = await reels();
+  await flow.answerItems(id, c!.id, true, ""); await flow.answerItems(id, undefined, true, "");
+  const booked = (await reels()).filter((i) => i.booked);
+  assert.deepEqual(booked.map((i) => i.id).sort(), [a!.id, c!.id].sort());
+  assert.equal((await flow.getFilming(id)).left, 0);
+  await rejects(flow.sendOwnVideo(a!.id, id, "https://x.example/v"), /اعتمد/);
+  await rejects(flow.sendOwnVideo(b!.id, other, "https://x.example/v"), /اعتمد/);
+  await flow.sendOwnVideo(b!.id, id, "https://x.example/v");
+  // A rewrite keeps the reel booked
+  await flow.runJob((await flow.renewScript(a!.id, id, ""))!); await flow.answerItems(id, a!.id, true, "");
+  assert.equal((await flow.itemsToShoot(id)).length, 2);
+  await flow.proposeShoot(id, soon(), "المكان", "");
+  assert.equal((await reels()).filter((i) => i.shoot_id).length, 2);
+});

@@ -197,7 +197,7 @@ export const ContentFields = z.object({
   hashtags: z.array(text),
   design_brief: text.describe("توجيه واضح للمونتير. فاضي للتصميم والكاروسيل"),
   needs_shoot: z.boolean(),
-  shot_list: z.array(text).describe("اللقطات المطلوبة، فاضية لو مفيش تصوير"),
+  shot_list: z.array(text).describe("اللقطات المطلوبة للريل، وفاضية للتصميم"),
   design: Design.nullable(),
   reel: Reel.nullable().describe("السكريبت الكامل للريل. null لغير الريل"),
 });

@@ -11,7 +11,7 @@ import { showDate, showDateTime } from "@/lib/dates";
 import { isFilm } from "@/lib/schemas";
 import { requireClient } from "@/lib/session";
 import { canEditScript, getItems, getMedia, getVersions, latestJobs } from "@/lib/workflow";
-import { answerContent, changeHook, renewScript, restoreScript, saveScript } from "../../actions";
+import { answerContent, changeHook, renewScript, restoreScript, saveScript, sendOwnVideo } from "../../actions";
 
 export const metadata: Metadata = { title: "سكريبت" };
 export default async function Page({ params }: PageProps<"/app/scripts/[id]">) {
@@ -27,7 +27,7 @@ export default async function Page({ params }: PageProps<"/app/scripts/[id]">) {
     <>
       <p className="back"><Link href="/app/scripts">كل السكريبتات</Link></p>
       <div className="title"><h1>{item.title}</h1><Tag status={item.status} client /></div>
-      <p className="sub">{showDate(item.scheduled_on)} على <bdi>{item.platform}</bdi>{!item.needs_shoot && "، من غير جلسة تصوير"}</p>
+      <p className="sub">{showDate(item.scheduled_on)} على <bdi>{item.platform}</bdi>{item.needs_shoot && "، بتصوير مارس"}</p>
       {item.status === "changes_requested" && <><p className="notice"><b>المطلوب:</b> {item.client_note}</p><Working jobs={jobs.filter((j) => j.lock_key === `rewrite:${id}`)} kind="rewrite" label="بنكتب نسخة جديدة" /></>}
       <div className="sheet">
         <div>
@@ -36,6 +36,8 @@ export default async function Page({ params }: PageProps<"/app/scripts/[id]">) {
             {item.status === "client_review" && <Answer key={id} action={answerContent} id={id} yes="اعتمد" no="محتاج تعديل" ask="إيه اللي تحب يتغير؟" />}
             {next && <Link className={`btn ${item.status === "client_review" ? "quiet" : "primary"}`} href={`/app/scripts/${next.id}`}>اللي بعده</Link>}
           </div>
+          {item.status === "approved" && !item.needs_shoot && <div className="tools"><details open={!!item.asset_url}><summary>{item.asset_url ? "الفيديو وصلنا" : "صورته بنفسك؟ ابعت الفيديو"}</summary>
+            <ActionForm action={sendOwnVideo} submit="ابعت الفيديو" className="stack">{own}<label>لينك الفيديو (Google Drive مثلا)<input name="url" dir="ltr" required defaultValue={item.asset_url} /></label><p className="hint">بننشره في ميعاده بالكابشن بتاعه. <Link href="/app/scripts/book">أو احجز فريق مارس يصوره</Link>.</p></ActionForm></details></div>}
           {open && <div className="tools">
             <details><summary>عدّل السكريبت بإيدك</summary>
               {/* The key refills the fields after the script changes some other way. */}

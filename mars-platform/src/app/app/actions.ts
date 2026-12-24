@@ -102,3 +102,11 @@ export async function renewScript(_: ActionState, form: FormData) {
   const { project } = await requireClient();
   return perform(() => flow.renewScript(uuid(form), project.id, field(form, "note", 3000)), "بدأنا نكتب.");
 }
+export async function bookShoot(_: ActionState, form: FormData) {
+  const { project } = await requireClient();
+  return perform(() => flow.bookShoot(project.id, uuid(form, "pack"), field(form, "reference", 200)), "وصلنا.");
+}
+export async function sendOwnVideo(_: ActionState, form: FormData) {
+  const { project } = await requireClient();
+  return perform(() => flow.sendOwnVideo(uuid(form), project.id, link(form)), "وصلنا الفيديو.");
+}

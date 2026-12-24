@@ -14,7 +14,7 @@ export function PackageForm({ action }: { action: Action }) {
         <label>الاسم<input name="name" required maxLength={100} defaultValue={`باقة ${l.name}`} /></label>
         <label>الريلز في الشهر<input name="reels" type="number" min={0} max={60} required defaultValue={l.reels} /></label>
         <label>التصميمات في الشهر<input name="designs" type="number" min={0} max={60} required defaultValue={l.designs} /></label>
-        <label>أقصى عدد جلسات تصوير في الشهر<input name="shoots_per_month" type="number" min={0} max={12} required defaultValue={l.shoots} /><small>الذكاء الاصطناعي بيحدد المطلوب فعلا جوه الحد ده</small></label>
+        <label>أقصى عدد جلسات تصوير في الشهر<input name="shoots_per_month" type="number" min={0} max={12} required defaultValue={l.shoots} /><small>صفر يعني الاشتراك من غير تصوير ومونتاج، والعميل يحجزهم من باقات التصوير</small></label>
       </div>
       <label>السعر<input name="price" type="number" min={1} required /></label>
       <label>العملة<select name="currency"><option value="EGP">جنيه مصري</option><option value="SAR">ريال سعودي</option><option value="AED">درهم إماراتي</option><option value="USD">دولار</option></select></label>

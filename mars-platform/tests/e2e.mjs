@@ -154,6 +154,14 @@ try {
   await client.locator(".lines-list .tag", { hasText: "معتمد" }).nth(7).waitFor();
   await client.goto(`${base}/app`); await shot(client, "09-home");
 
+  await client.goto(`${base}/app/scripts`); await client.getByRole("link", { name: "احجز تصوير" }).click();
+  await client.locator(".packages label").nth(1).click(); await client.getByLabel(/^رقم العملية/).fill("SHOOT-1");
+  await shot(client, "09-book"); await phone(client, "/app/scripts/book", "09-book-phone"); await client.goto(`${base}/app/scripts/book`);
+  await client.locator(".packages label").nth(0).click(); await client.getByLabel(/^رقم العملية/).fill("SHOOT-1"); await press(client, "حوّلت المبلغ");
+  await client.getByText("بنأكد الدفع").waitFor();
+  await admin.goto(`${base}/studio`); await admin.getByRole("link", { name: /حجز تصوير/ }).first().click(); await press(admin, "فلوس التصوير وصلت");
+  await admin.getByText("محتاجين جلسة تصوير").waitFor();
+
   await admin.goto(`${base}/studio`); await admin.getByRole("link", { name: /جلسة تصوير مطلوبة/ }).first().waitFor(); await shot(admin, "08-studio");
   await phone(admin, "/studio"); await admin.goto(`${base}/studio`);
   await admin.getByRole("link", { name: /جلسة تصوير مطلوبة/ }).first().click();

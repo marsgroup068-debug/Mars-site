@@ -5,7 +5,7 @@ import { addDays, showDateTime, today } from "./dates";
 import { levelOf, slots } from "./levels";
 import { essentials, firstDay, fixMix, settle } from "./plan";
 import { Analysis, BRIEF_FIELDS, ContentFields, Direction, Execution, isFilm, isPlan, Plan, Reel, ShortPlan, type Brief, type ContentDraft, type Strategy } from "./schemas";
-import type { Item, Job, Media, Message, Package, Payment, Project, Resource, ScriptVersion, Settings, Shoot, StrategyRow } from "./types";
+import type { Booking, Item, Job, Media, Message, Package, Payment, Project, Resource, ScriptVersion, Settings, Shoot, ShootPack, StrategyRow } from "./types";
 
 /** A rule the person ran into. The message is shown to them. */
 export class RuleError extends Error {}
@@ -357,7 +357,7 @@ async function writeContent(job: Job) {
       const { day, reel } = batch[k]!;
       // The package fixes what each place in the month is, whatever the writer called it.
       const format = reel ? "ريل" : item.format === "كاروسيل" ? "كاروسيل" : "تصميم", needs_shoot = reel && sessions > 0 && item.needs_shoot;
-      written.push({ ...item, day, format, needs_shoot, shot_list: needs_shoot ? item.shot_list : [], design: withIds(item.design, photos), reel: reel ? item.reel : null });
+      written.push({ ...item, day, format, needs_shoot, shot_list: reel ? item.shot_list : [], design: withIds(item.design, photos), reel: reel ? item.reel : null });
     });
   }
   // The plan's own dates hold unless the client took too long to approve it.
@@ -426,7 +426,7 @@ const EDITABLE = "status in ('draft', 'changes_requested')";
 async function updateItem(id: string, projectId: string, fields: ContentFields, extra = "") {
   const f = ContentFields.parse(fields);
   if (await one(`select 1 from content_items where id = $1 and project_id = $2 and ${EDITABLE}`, [id, projectId])) await keepScript(id, f);
-  return run(`update content_items set platform=$3, format=$4, pillar=$5, title=$6, hook=$7, script=$8, caption=$9, hashtags=$10, design_brief=$11, needs_shoot=$12, shot_list=$13, design=$14, reel=$15 ${extra}
+  return run(`update content_items set platform=$3, format=$4, pillar=$5, title=$6, hook=$7, script=$8, caption=$9, hashtags=$10, design_brief=$11, needs_shoot=($12 or booked), shot_list=$13, design=$14, reel=$15 ${extra}
     where id = $1 and project_id = $2 and ${EDITABLE}`,
     [id, projectId, f.platform, f.format, f.pillar, f.title, f.hook, f.script, f.caption, f.hashtags, f.design_brief, f.needs_shoot, f.shot_list, f.design, f.reel]);
 }
@@ -476,10 +476,16 @@ export async function answerItems(projectId: string, id: string | undefined, app
     [projectId, id ?? null, approve ? "approved" : "changes_requested", approve ? "" : note.trim(), films ?? null]);
   if (!n) throw new RuleError("المحتوى ده اتغير. حدّث الصفحة.");
   if (!approve) return autoRewrite(projectId, id!, note);
+  await assignBooked(projectId);
 }
 export async function saveAsset(id: string, projectId: string, url: string) {
   if (!await run("update content_items set asset_url = $3 where id = $1 and project_id = $2 and status = 'approved'", [id, projectId, url]))
     throw new RuleError("الملف النهائي بيتضاف بعد ما العميل يعتمد القطعة.");
+}
+/** The client filmed a reel without us and hands over the video. */
+export async function sendOwnVideo(id: string, projectId: string, url: string) {
+  if (!await run("update content_items set asset_url = $3 where id = $1 and project_id = $2 and status = 'approved' and format = 'ريل' and not needs_shoot", [id, projectId, url]))
+    throw new RuleError("اعتمد السكريبت الأول، وبعدها ابعت الفيديو.");
 }
 /** Designs the site draws are final files already. A reel still needs its edited video. */
 export const DRAWN = "(design is not null and format in ('تصميم', 'كاروسيل'))";
@@ -520,6 +526,37 @@ export const removeMedia = (id: string, projectId: string) => run("delete from m
 export async function saveColors(projectId: string, colors: string[]) {
   if (colors.length !== 2 || colors.some((c) => !/^#[0-9a-f]{6}$/i.test(c))) throw new RuleError("اللون مش صحيح.");
   await run("update projects set colors = $2 where id = $1", [projectId, colors]);
+}
+
+// ---------- Filming bookings ----------
+
+/** What a client has booked: the booking being checked, the last one's result, and paid reels with no script yet. */
+export async function getFilming(projectId: string): Promise<{ pending?: Booking; last?: Booking["status"]; paid: number; left: number }> {
+  const [list, used] = await Promise.all([rows<Booking>("select * from bookings where project_id = $1 order by created_at desc", [projectId]),
+    one<{ n: number }>("select count(*)::int as n from content_items where project_id = $1 and booked", [projectId])]);
+  const paid = list.filter((b) => b.status === "confirmed").reduce((n, b) => n + b.reels, 0);
+  return { pending: list.find((b) => b.status === "pending"), last: list[0]?.status, paid, left: Math.max(0, paid - used!.n) };
+}
+export async function bookShoot(projectId: string, packId: string, reference: string) {
+  mustBeActive(await mustProject(projectId));
+  if (!reference) throw new RuleError("اكتب رقم العملية أو الرقم اللي حولت منه.");
+  const pack = await one<ShootPack>("select * from shoot_packs where id = $1 and active", [packId]);
+  if (!pack) throw new RuleError("العرض ده مبقاش متاح. اختار تاني.");
+  if (!await run("insert into bookings (project_id, reels, price, currency, reference) values ($1,$2,$3,$4,$5) on conflict (project_id) where status = 'pending' do nothing",
+    [projectId, pack.reels, pack.price, pack.currency, reference])) throw new RuleError("وصلنا حجزك قبل كده وبيتراجع.");
+}
+export async function answerBooking(id: string, projectId: string, arrived: boolean) {
+  if (!await run("update bookings set status = $3 where id = $1 and project_id = $2 and status = 'pending'", [id, projectId, arrived ? "confirmed" : "rejected"])) throw new RuleError("الحجز ده اتراجع قبل كده.");
+  if (arrived) await assignBooked(projectId);
+}
+/** Gives paid reels to the approved scripts that go out first. Runs again as more scripts are approved. */
+async function assignBooked(projectId: string) {
+  await transaction(async (tx) => {
+    await one("select 1 from projects where id = $1 for update", [projectId], tx);
+    await run(`update content_items set booked = true, needs_shoot = true where id in (
+      select id from content_items where project_id = $1 and format = 'ريل' and status = 'approved' and not needs_shoot and shoot_id is null and asset_url = '' order by scheduled_on, id
+      limit greatest(0, (select coalesce(sum(reels), 0) from bookings where project_id = $1 and status = 'confirmed') - (select count(*) from content_items where project_id = $1 and booked)))`, [projectId], tx);
+  });
 }
 
 // ---------- Shoots ----------

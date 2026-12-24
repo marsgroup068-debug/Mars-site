@@ -34,7 +34,7 @@ export default async function Home() {
     ["الاشتراك", p.status === "active" ? p.package_name || "مفعل" : p.status === "paused" ? "متوقف حاليا" : payment ? "بنأكد الدفع" : "اختار باقتك وادفع", p.status === "active"],
     ["خطة 90 يوم", strategy?.status === "approved" ? "اعتمدتها" : planReady ? strategy.status === "client_review" ? "مستنية رأيك" : "بنعدّلها" : "بتتكتب فور تأكيد الدفع", strategy?.status === "approved"],
     ["المحتوى", items.length ? `${items.filter((i) => ["approved", "published"].includes(i.status)).length} معتمد من ${items.length}` : "سكريبتات وتصميمات وكابشنز", items.length > 0 && items.every((i) => ["approved", "published"].includes(i.status))],
-    ["التصوير", shoots.length ? `${shoots.filter((s) => s.status === "done").length} من ${shoots.length} جلسات خلصت` : "فريق مارس بينزل يصور معاك", shoots.length > 0 && shoots.every((s) => s.status === "done")],
+    ...(p.shoots_per_month || shoots.length || items.some((i) => i.booked) ? [["التصوير", shoots.length ? `${shoots.filter((s) => s.status === "done").length} من ${shoots.length} جلسات خلصت` : "فريق مارس بينزل يصور معاك", shoots.length > 0 && shoots.every((s) => s.status === "done")] as [string, string, boolean]] : []),
     ["النشر", published ? `${published} اتنشر` : "بعد ما تعتمد المحتوى", published > 0],
   ];
   const soon = items.filter((i) => i.status !== "draft" && i.status !== "published" && i.scheduled_on >= today()).slice(0, 4);

@@ -180,21 +180,37 @@ export async function closeRequest(_: ActionState, form: FormData) {
   await requireAdmin();
   return perform(async () => { await run("update team_requests set done = true where id = $1 and project_id = $2", [uuid(form), project(form)]); });
 }
+function whole(form: FormData, name: string, min: number, max: number, label: string) {
+  const v = Number(field(form, name));
+  if (!Number.isInteger(v) || v < min || v > max) throw new flow.RuleError(`${label} لازم يكون رقم صحيح من ${min} لـ ${max}.`);
+  return v;
+}
 export async function addPackage(_: ActionState, form: FormData) {
   await requireAdmin();
   return perform(async () => {
-    const whole = (name: string, min: number, max: number, label: string) => {
-      const v = Number(field(form, name));
-      if (!Number.isInteger(v) || v < min || v > max) throw new flow.RuleError(`${label} لازم يكون رقم صحيح من ${min} لـ ${max}.`);
-      return v;
-    };
     const name = field(form, "name", 100), currency = field(form, "currency"), period = field(form, "period");
     if (!name || !["EGP", "SAR", "AED", "USD"].includes(currency) || !["month", "quarter"].includes(period)) throw new flow.RuleError("كمل بيانات الباقة.");
-    const reels = whole("reels", 0, 60, "عدد الريلز"), designs = whole("designs", 0, 60, "عدد التصميمات");
+    const reels = whole(form, "reels", 0, 60, "عدد الريلز"), designs = whole(form, "designs", 0, 60, "عدد التصميمات");
     if (reels + designs < 1 || reels + designs > 60) throw new flow.RuleError("مجموع الريلز والتصميمات لازم يكون من 1 لـ 60.");
     await run("insert into packages (name, description, price, currency, period, posts_per_month, shoots_per_month, level, reels_per_month) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
-      [name, field(form, "description", 500), whole("price", 1, 10_000_000, "السعر"), currency, period, reels + designs, whole("shoots_per_month", 0, 12, "عدد الجلسات"), whole("level", 1, 3, "المستوى"), reels]);
+      [name, field(form, "description", 500), whole(form, "price", 1, 10_000_000, "السعر"), currency, period, reels + designs, whole(form, "shoots_per_month", 0, 12, "عدد الجلسات"), whole(form, "level", 1, 3, "المستوى"), reels]);
   }, "الباقة اتضافت.");
+}
+export async function addShootPack(_: ActionState, form: FormData) {
+  await requireAdmin();
+  return perform(async () => {
+    const currency = field(form, "currency");
+    if (!["EGP", "SAR", "AED", "USD"].includes(currency)) throw new flow.RuleError("اختار العملة.");
+    await run("insert into shoot_packs (reels, price, currency) values ($1, $2, $3)", [whole(form, "reels", 1, 100, "عدد الريلز"), whole(form, "price", 1, 10_000_000, "السعر"), currency]);
+  }, "اتضافت.");
+}
+export async function removeShootPack(_: ActionState, form: FormData) {
+  await requireAdmin();
+  return perform(async () => { await run("update shoot_packs set active = false where id = $1", [uuid(form)]); });
+}
+export async function answerBooking(_: ActionState, form: FormData) {
+  await requireAdmin();
+  return perform(() => flow.answerBooking(uuid(form), project(form), field(form, "arrived") === "yes"));
 }
 export async function removePackage(_: ActionState, form: FormData) {
   await requireAdmin();

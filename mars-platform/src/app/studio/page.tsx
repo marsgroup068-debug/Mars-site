@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { KeepFresh } from "@/components/forms";
 import { Empty, Tag } from "@/components/ui";
-import { pieces } from "@/lib/count";
+import { pieces, reelsCount } from "@/lib/count";
 import { rows } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { DRAWN } from "@/lib/workflow";
 
 export const metadata: Metadata = { title: "الاستوديو" };
 type Row = {
-  id: string; status: string; payment: string | null; requests: number; name: string; business: string | null; briefed: boolean; plan: string | null; months: number; month_end: boolean;
+  id: string; status: string; payment: string | null; booking: number | null; requests: number; name: string; business: string | null; briefed: boolean; plan: string | null; months: number; month_end: boolean;
   drafts: number; changes: number; to_shoot: number; to_produce: number; to_publish: number; shoot_moves: number; shoots_due: number; grants: number; running: number; failed: number;
 };
 const n = (sql: string) => `(select count(*)::int from ${sql})`;
@@ -19,6 +19,7 @@ export default async function Studio() {
   const list = await rows<Row>(`
     select p.id, p.status, u.name,
       (select package_name from payments y where y.project_id = p.id and y.status = 'pending') as payment,
+      (select reels from bookings y where y.project_id = p.id and y.status = 'pending') as booking,
       ${n("team_requests q where q.project_id = p.id and not q.done")} as requests, p.brief->>'business_name' as business, p.brief_completed_at is not null as briefed,
       (select status from strategies s where s.project_id = p.id order by version desc limit 1) as plan,
       (select coalesce(max(month), 0)::int from content_items c where c.project_id = p.id) as months,
@@ -26,7 +27,7 @@ export default async function Studio() {
       ${n("content_items c where c.project_id = p.id and c.status = 'draft'")} as drafts,
       ${n("content_items c where c.project_id = p.id and c.status = 'changes_requested'")} as changes,
       ${n("content_items c where c.project_id = p.id and c.status = 'approved' and c.needs_shoot and c.shoot_id is null and c.asset_url = ''")} as to_shoot,
-      ${n(`content_items c left join shoots h on h.id = c.shoot_id where c.project_id = p.id and c.status = 'approved' and c.asset_url = '' and not coalesce(${DRAWN}, false) and (not c.needs_shoot or h.status = 'done')`)} as to_produce,
+      ${n(`content_items c left join shoots h on h.id = c.shoot_id where c.project_id = p.id and c.status = 'approved' and c.asset_url = '' and not coalesce(${DRAWN}, false) and (h.status = 'done' or (not c.needs_shoot and p.shoots_per_month > 0))`)} as to_produce,
       ${n(`content_items c where c.project_id = p.id and c.status = 'approved' and c.scheduled_on <= (now() at time zone 'Africa/Cairo')::date and (c.asset_url <> '' or ${DRAWN})`)} as to_publish,
       ${n("shoots h where h.project_id = p.id and h.status = 'change_requested'")} as shoot_moves,
       ${n("shoots h where h.project_id = p.id and h.status = 'confirmed' and h.starts_at < now()")} as shoots_due,
@@ -42,6 +43,7 @@ export default async function Studio() {
     else if (r.status === "lead" && r.briefed) t.push(["خلص ملف نشاطه ولسه ما دفعش", "overview"]);
     if (r.requests) t.push(["طلب حاجة محتاجة رد منك", "overview"]);
     if (r.status !== "active") return t.map(([text, tab]) => ({ r, text, tab }));
+    if (r.booking) t.push([`حجز تصوير ${reelsCount(r.booking)}. اتأكد إن الفلوس وصلت`, "shoots"]);
     if (r.shoot_moves) t.push(["طلب ميعاد تصوير تاني", "shoots"]);
     if (r.to_shoot) t.push([`جلسة تصوير مطلوبة لـ ${pieces(r.to_shoot)}`, "shoots"]);
     if (r.shoots_due) t.push(["ميعاد التصوير عدّى. لو صورت، علّم الجلسة إنها خلصت", "shoots"]);
