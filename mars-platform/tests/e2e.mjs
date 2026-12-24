@@ -106,7 +106,7 @@ try {
   await client.locator(".tag", { hasText: "معتمد" }).waitFor();
 
   await client.goto(`${base}/app/content`);
-  await client.locator(".wall li").nth(14).waitFor();
+  await client.locator(".wall li").nth(7).waitFor();
   // The client's own look, then the designs drawn with it
   await client.goto(`${base}/app/brand`);
   await client.getByLabel(/^ملف اللوجو/).setInputFiles("public/mars-dark.png"); await press(client, "ارفع اللوجو");
@@ -117,7 +117,7 @@ try {
   await client.locator(".photos li").waitFor(); await shot(client, "07-brand"); await phone(client, "/app/brand");
   // Posts: a wall of designs, reviewed one at a time
   await client.goto(`${base}/app/content`);
-  await client.locator(".wall li").nth(14).waitFor(); await shot(client, "07-posts"); await phone(client, "/app/content", "07-posts-phone"); await client.goto(`${base}/app/content`);
+  await client.locator(".wall li").nth(7).waitFor(); await shot(client, "07-posts"); await phone(client, "/app/content", "07-posts-phone"); await client.goto(`${base}/app/content`);
   await client.getByRole("link", { name: "ابدأ المراجعة" }).click();
   await client.getByLabel("صورة التصميم").selectOption({ label: "المكان من جوه" }); await press(client, "غيّر الصورة");
   await client.getByText("التصميم اتغير.").waitFor();
@@ -129,13 +129,13 @@ try {
   await client.getByText("تعديل تجريبي: خليها أقصر").waitFor();
   await press(client, "اعتمد"); await client.locator(".title .tag", { hasText: "معتمد" }).waitFor();
   await client.goto(`${base}/app/content`); await press(client, "اعتمد الكل");
-  await client.locator(".wall .tag", { hasText: "معتمد" }).nth(14).waitFor();
+  await client.locator(".wall .tag", { hasText: "معتمد" }).nth(7).waitFor();
 
   // Scripts: read, swap the hook, edit by hand, bring the old one back, ask for a stronger one
   await client.goto(`${base}/app/scripts`);
-  await client.locator(".lines-list li").nth(19).waitFor(); await shot(client, "08-scripts"); await phone(client, "/app/scripts", "08-scripts-phone"); await client.goto(`${base}/app/scripts`);
+  await client.locator(".lines-list li").nth(7).waitFor(); await shot(client, "08-scripts"); await phone(client, "/app/scripts", "08-scripts-phone"); await client.goto(`${base}/app/scripts`);
   await client.locator(".circles a").first().click(); await client.getByText(/بنعرض سكريبتات دايرة/).waitFor();
-  assert.ok(await client.locator(".lines-list li").count() < 20, "a circle shows its own scripts only");
+  assert.ok(await client.locator(".lines-list li").count() < 8, "a circle shows its own scripts only");
   await client.goto(`${base}/app/scripts`); await client.getByRole("link", { name: "ابدأ المراجعة" }).click();
   await client.locator(".script .cta").waitFor(); await shot(client, "08-script"); await phone(client, new URL(client.url()).pathname, "08-script-phone");
   const old = await client.locator(".hook .line").textContent(), other = await client.locator(".others span").first().textContent();
@@ -151,7 +151,7 @@ try {
   await client.getByText("اطلب نسخة أقوى").click(); await press(client, "اكتب نسخة جديدة");
   await client.locator(".script .aim", { hasText: "تعديل تجريبي" }).waitFor();
   await client.goto(`${base}/app/scripts`); await press(client, "اعتمد الكل");
-  await client.locator(".lines-list .tag", { hasText: "معتمد" }).nth(19).waitFor();
+  await client.locator(".lines-list .tag", { hasText: "معتمد" }).nth(7).waitFor();
   await client.goto(`${base}/app`); await shot(client, "09-home");
 
   await admin.goto(`${base}/studio`); await admin.getByRole("link", { name: /جلسة تصوير مطلوبة/ }).first().waitFor(); await shot(admin, "08-studio");
