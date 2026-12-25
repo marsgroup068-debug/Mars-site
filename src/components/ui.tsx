@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { addMonths, due, FORMAT, monthOf, showDate, showMonth, showStamp, STAGE, STAGES, today, type Tone } from "@/lib/words";
 import { addComment } from "@/actions/work";
-import { Form } from "./client";
+import { Form, ShowTab } from "./client";
 import type { Row } from "@/lib/db";
 
 export const Mark = () => <span className="mark" aria-hidden />;
@@ -17,7 +17,7 @@ export const Who = ({ name, color, small }: { name?: string | null; color?: numb
   ? <span className="who"><i data-c={(color ?? 0) % 6} aria-hidden>{[...name.trim()][0]}</i>{small ? <span className="sr">{name}</span> : name}</span> : <span className="who none">محدش</span>;
 export const Due = ({ on, done }: { on: string | null; done?: boolean }) => on ? <time dateTime={on} className="due" data-late={(!done && on < today()) || undefined} data-now={(!done && on === today()) || undefined}>{done ? showDate(on) : due(on)}</time> : null;
 export const Tabs = ({ tabs, at, base }: { tabs: [key: string, label: string, n?: number][]; at: string; base: string }) =>
-  <nav className="tabs" aria-label="أقسام الصفحة">{tabs.map(([k, l, n]) => <Link key={k} scroll={false} href={`${base}${base.includes("?") ? "&" : "?"}tab=${k}`} aria-current={k === at ? "page" : undefined}>{l}{!!n && <em>{n}</em>}</Link>)}</nav>;
+  <nav className="tabs" aria-label="أقسام الصفحة">{tabs.map(([k, l, n]) => <Link key={k} scroll={false} href={`${base}${base.includes("?") ? "&" : "?"}tab=${k}`} aria-current={k === at ? "page" : undefined}>{l}{!!n && <em>{n}</em>}</Link>)}<ShowTab /></nav>;
 export function MonthNav({ month, base }: { month: string; base: string }) {
   const to = (m: string) => `${base}${base.includes("?") ? "&" : "?"}month=${m.slice(0, 7)}`;
   return <div className="month-nav"><Link className="icon" href={to(addMonths(month, -1))} aria-label="الشهر اللي قبله"><ChevronRight /></Link><b>{showMonth(month)}</b><Link className="icon" href={to(addMonths(month, 1))} aria-label="الشهر اللي بعده"><ChevronLeft /></Link>

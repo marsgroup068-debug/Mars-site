@@ -19,7 +19,7 @@ export default async function Shell({ children }: { children: ReactNode }) {
     { title: "", links: [home] },
     { title: "الشغل", links: [tasks, content, { href: "/shoots", label: "التصوير", icon: <Camera /> }] },
     { title: "العملاء", links: [clients, ...(can(u, "ads") ? [{ href: "/ads", label: "الإعلانات", icon: <Megaphone /> }] : []), ...(can(u, "sales") ? [{ href: "/sales", label: "المبيعات", icon: <Target />, badge: n.leads }] : [])] },
-    { title: "الفلوس", links: [...(can(u, "finance") ? [{ href: "/finance", label: "الحسابات", icon: <Wallet /> }, { href: "/invoices", label: "الفواتير", icon: <Receipt />, badge: n.late }] : []), ...(can(u, "hr") ? [{ href: "/payroll", label: "المرتبات", icon: <Banknote /> }] : []), ...(can(u, "finance") ? [{ href: "/reports", label: "التقارير", icon: <BarChart3 /> }] : [])] },
+    { title: "الفلوس", links: [...(can(u, "finance") ? [{ href: "/finance", label: "الحسابات", icon: <Wallet /> }, { href: "/invoices", label: "الفواتير", icon: <Receipt />, badge: n.late }] : []), ...(can(u, "hr") ? [{ href: "/payroll", label: "المرتبات", icon: <Banknote /> }] : []), ...(can(u, "finance") ? [{ href: "/reports", label: "التحليلات", icon: <BarChart3 /> }] : [])] },
     { title: "الشركة", links: u.role === "owner" ? [{ href: "/team", label: "الفريق", icon: <Users /> }, { href: "/services", label: "الخدمات", icon: <Layers /> }, { href: "/settings", label: "الإعدادات", icon: <Settings /> }] : [] },
   ].filter((g) => g.links.length);
   const me = <><Link className="me" href="/me"><Who name={u.name} color={u.color} /><UserCog /></Link><form action={logout}><button className="logout"><LogOut />خروج</button></form></>;

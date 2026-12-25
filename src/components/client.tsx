@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createContext, type FormEvent, Fragment, type ReactNode, useContext, useEffect, useRef, useState, useTransition } from "react";
 import { search } from "@/actions/people";
 import type { Result } from "@/lib/form";
-import { egp, whatsapp } from "@/lib/words";
+import { egp, num, whatsapp } from "@/lib/words";
 
 type Action = (fd: FormData) => Promise<Result | void>;
 type Data = Record<string, string | number | null | undefined>;
@@ -238,15 +238,24 @@ export const PrintButton = () => <button type="button" className="btn" onClick={
 export function More({ children, label }: { children: ReactNode; label: string }) { return <details className="more"><summary>{label}<ChevronDown /></summary>{children}</details>; }
 
 // ---------- Chart ----------
-export function MonthsChart({ data }: { data: { label: string; in: number; out: number }[] }) {
-  const [at, set] = useState<number | null>(null), max = Math.max(1, ...data.flatMap((d) => [d.in, d.out]));
-  const step = [1, 2, 2.5, 5, 10].map((x) => x * 10 ** Math.floor(Math.log10(max / 3))).find((x) => max / x <= 4) ?? max, top = Math.ceil(max / step) * step;
-  return <figure className="chart"><figcaption><span><i className="in" />دخل</span><span><i className="out" />مصروفات</span></figcaption>
+/** On a phone the open section can sit past the edge of the row of tabs. */
+export function ShowTab() {
+  const at = useSearchParams().get("tab");
+  useEffect(() => { const t = document.querySelector<HTMLElement>(".tabs [aria-current]"), row = t?.parentElement; if (t && row) row.scrollLeft += t.getBoundingClientRect().left + t.offsetWidth / 2 - (row.getBoundingClientRect().left + row.offsetWidth / 2); }, [at]);
+  return null;
+}
+type Series = { name: string; tone: "in" | "out" | "won" };
+/** Columns by month, one axis. `diff` adds the first series minus the second to the tooltip. */
+export function BarChart({ data, series, unit = "ج.م", diff }: { data: { label: string; values: number[] }[]; series: Series[]; unit?: string; diff?: string }) {
+  const [at, set] = useState<number | null>(null), all = data.flatMap((d) => d.values), max = Math.max(0, ...all), min = Math.min(0, ...all), size = Math.max(max - min, unit === "ج.م" ? 1 : 4);
+  const step = [1, 2, 2.5, 5, 10].map((x) => x * 10 ** Math.floor(Math.log10(size / 3))).find((x) => size / x <= 4 && (unit === "ج.م" || Number.isInteger(x))) ?? size;
+  const low = Math.floor(min / step) * step, high = Math.max(Math.ceil(max / step) * step, low + step), up = (v: number) => `${((v - low) / (high - low)) * 100}%`, say = (v: number) => unit === "ج.م" ? egp(v) : `${num(v)} ${unit}`;
+  return <figure className="chart">{series.length > 1 && <figcaption>{series.map((s) => <span key={s.name}><i className={s.tone} />{s.name}</span>)}</figcaption>}
     <div className="plot" onMouseLeave={() => set(null)}>
-      {Array.from({ length: Math.round(top / step) + 1 }, (_, i) => <div key={i} className="grid-line" style={{ bottom: `${((i * step) / top) * 100}%` }}><span dir="ltr">{new Intl.NumberFormat("en-US", { notation: "compact" }).format(i * step)}</span></div>)}
-      <div className="bars">{data.map((d, i) => <button type="button" key={d.label} data-at={at === i || undefined} onMouseEnter={() => set(i)} onFocus={() => set(i)} onBlur={() => set(null)} aria-label={`${d.label}: دخل ${egp(d.in)}، مصروفات ${egp(d.out)}`}>
-        <i className="in" style={{ height: `${(d.in / top) * 100}%` }} /><i className="out" style={{ height: `${(d.out / top) * 100}%` }} />
-        {at === i && <span className="tip"><b>{d.label}</b><span>دخل {egp(d.in)}</span><span>مصروفات {egp(d.out)}</span><span>الصافي {egp(d.in - d.out)}</span></span>}</button>)}</div>
+      {Array.from({ length: Math.round((high - low) / step) + 1 }, (_, i) => low + i * step).map((v) => <div key={v} className="grid-line" data-zero={(v === 0 && low < 0) || undefined} style={{ bottom: up(v) }}><span dir="ltr">{new Intl.NumberFormat("en-US", { notation: "compact" }).format(v)}</span></div>)}
+      <div className="bars">{data.map((d, i) => <button type="button" key={d.label} data-at={at === i || undefined} data-end={i < data.length / 3 ? "first" : i >= (data.length * 2) / 3 ? "last" : undefined} onMouseEnter={() => set(i)} onFocus={() => set(i)} onBlur={() => set(null)} aria-label={`${d.label}: ${series.map((s, j) => `${s.name} ${say(d.values[j])}`).join("، ")}`}>
+        {series.map((s, j) => <i key={s.name} className={s.tone} data-under={d.values[j] < 0 || undefined} style={{ height: `${(Math.abs(d.values[j]) / (high - low)) * 100}%`, bottom: up(Math.min(d.values[j], 0)) }} />)}
+        {at === i && <span className="tip"><b>{d.label}</b>{series.map((s, j) => <span key={s.name}>{s.name} {say(d.values[j])}</span>)}{diff && <span>{diff} {say(d.values[0] - d.values[1])}</span>}</span>}</button>)}</div>
     </div>
-    <div className="xs" aria-hidden>{data.map((d) => <span key={d.label}>{d.label}</span>)}</div></figure>;
+    <div className="xs" data-many={data.length > 6 || undefined} aria-hidden>{data.map((d) => <span key={d.label}>{d.label}</span>)}</div></figure>;
 }
