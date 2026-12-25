@@ -29,4 +29,6 @@ npm run invite -- mars      # one-time link for the owner to set a password
 
 `npm test` needs an **empty** database, a running app, `BASE_URL`, `INVITE` and Playwright.
 
+The data lives in the Supabase project "Mars Business Solutions", in its own schema `erp`, owned by the role `mars_erp`. Supabase's web API can't see that schema. `DATABASE_URL` goes through the session pooler (port 5432) with `sslmode=verify-full&sslrootcert=certs/supabase-ca.crt`.
+
 Live on Ample as `mars-erp`: build `npm run build`, start `npm run migrate && npm start`.

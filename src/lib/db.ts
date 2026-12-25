@@ -4,7 +4,9 @@ pg.types.setTypeParser(1082, (v) => v);
 pg.types.setTypeParser(1700, Number);
 pg.types.setTypeParser(20, Number);
 const g = globalThis as unknown as { pool?: pg.Pool };
-export const pool = (g.pool ??= new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 8, connectionTimeoutMillis: 8000 }));
+export const pool = (g.pool ??= new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 6, connectionTimeoutMillis: 8000, keepAlive: true }));
+// The database may drop an idle connection. The pool replaces it, so this must not stop the app.
+if (!pool.listenerCount("error")) pool.on("error", (e) => console.error("idle database connection dropped:", e.message));
 
 export type Row = Record<string, any>;
 export type Db = { query: (sql: string, args?: any[]) => Promise<{ rows: Row[]; rowCount: number | null }> };
