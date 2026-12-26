@@ -1,62 +1,65 @@
 {
-const T = {
-  ar: { menu: "القائمة", sale: "خصم", soldOut: "نفد", buyNow: "اشتري الآن", spot: "القطعة المميزة", collT: "تسوقي حسب المجموعة", lead: "كوليكشن EVAY الجديد", edT: "المعطف يكمّل البدلة", edP: "قصّة طويلة بصفين زراير، فوق أي طقم في الكوليكشن.", desc: "الوصف", care: "العناية بالقطعة", policy: "التوصيل والاستبدال والاسترجاع", storesT: "فروعنا", map: "الاتجاهات", prev: "السابق", next: "التالي", view: n => `صورة ${n}`, details: "التفاصيل", bag: "الشنطة", all: "كل المنتجات", close: "إغلاق", total: "الإجمالي", checkout: "إتمام الطلب", name: "الاسم", phone: "رقم الموبايل", city: "المحافظة", address: "العنوان بالتفصيل", notes: "ملاحظات (اختياري)", review: "مراجعة الطلب", backBag: "رجوع للشنطة", edit: "تعديل البيانات", copy: "نسخ الطلب", wa: "إرسال على واتساب", fbGo: "فتح صفحة EVAY على فيسبوك", copied: "الطلب اتنسخ. ابعتيه في رسالة لصفحة EVAY.", copyNo: "النسخ مش متاح هنا. حددي النص وانسخيه.",
-    sendHow: "ده ملخص طلبك، ولسه متبعتش. انسخيه وابعتيه لـ EVAY عشان يتأكد.", sizes: "دليل المقاسات", about: "عن EVAY", fb: "EVAY على فيسبوك", sample: "المنتجات والأسعار والمقاسات المعروضة عينات لحد ما تتبدل ببيانات EVAY.",
-    h1: "بدلتك جاهزة لكل يوم مهم", hp: "فورمال حريمي: بدل كاملة وقطع منفصلة تتلبس مع بعض، من الاجتماع لحد المناسبة.", shopS: "تسوقي البدل", mix: "كوّني بدلتك", fresh: "وصل جديد", seeAll: "شوفي الكل", shopNow: "تسوقي الآن", isNew: "جديد",
-    mixP: "اختاري البليزر والجزء اللي تحت واللون، وشوفي الطقم قبل ما تضيفيه.", jacket: "البليزر", under: "البنطلون أو الجيبة", color: "اللون", size: "المقاس", addSet: "ضيفي الطقم", add: "ضيفي للشنطة", pickSize: "اختاري المقاس الأول.", added: "اتضاف للشنطة.", search: "بحث", sort: "الترتيب", anyS: "كل المقاسات", anyC: "كل الألوان", feat: "المختارة", low: "السعر: الأقل أولًا", high: "السعر: الأعلى أولًا", none: "مفيش قطع بالاختيارات دي.", clear: "امسحي الفلاتر", count: n => `${n} قطعة`, empty: "الشنطة فاضية.", start: "ابدئي التسوق", related: "تلبس معاها", backShop: "كل المنتجات", less: "تقليل الكمية", more: "زيادة الكمية",
-    sizeP: "قيسي على الجسم مباشرة بالسنتيمتر. لو بين مقاسين، خدي الأكبر.", bust: "الصدر", waist: "الوسط", hip: "الأرداف", aboutP: "EVAY براند فورمال حريمي. اسمنا بيقول كل حاجة: دايمًا بدل. بنبدأ من البدلة الكاملة، وكل قطعة فيها ينفع تتلبس لوحدها أو مع غيرها.", missing: "المنتج ده مش موجود.", cur: "ج.م", lang: "English", orderT: "طلب جديد من موقع EVAY" },
-  en: { menu: "Menu", sale: "Sale", soldOut: "Sold out", buyNow: "Buy it now", spot: "Featured piece", collT: "Shop by collection", lead: "The new EVAY collection", edT: "The coat that finishes the suit", edP: "A long double-breasted cut, made to go over any set in the collection.", desc: "Description", care: "Care", policy: "Delivery, exchange and returns", storesT: "Our stores", map: "Directions", prev: "Previous", next: "Next", view: n => `Picture ${n}`, details: "Details", bag: "Bag", all: "Shop all", close: "Close", total: "Total", checkout: "Check out", name: "Name", phone: "Mobile number", city: "Governorate", address: "Full address", notes: "Notes (optional)", review: "Review order", backBag: "Back to bag", edit: "Edit details", copy: "Copy order", wa: "Send on WhatsApp", fbGo: "Open EVAY on Facebook", copied: "Order copied. Send it to EVAY in a message.", copyNo: "Copying isn't available here. Select the text and copy it.",
-    sendHow: "This is your order summary. It has not been sent yet: copy it and message it to EVAY to confirm.", sizes: "Size guide", about: "About EVAY", fb: "EVAY on Facebook", sample: "Products, prices and sizes shown are samples until EVAY's own are added.",
-    h1: "A suit for every day that matters", hp: "Women's formal wear: full suits and separates that work together, from the meeting to the occasion.", shopS: "Shop suits", mix: "Build your suit", fresh: "New in", seeAll: "See all", shopNow: "Shop now", isNew: "New",
-    mixP: "Choose the blazer, what goes under it and the colour, and see the set before you add it.", jacket: "Blazer", under: "Trousers or skirt", color: "Colour", size: "Size", addSet: "Add the set", add: "Add to bag", pickSize: "Choose a size first.", added: "Added to your bag.", search: "Search", sort: "Sort", anyS: "All sizes", anyC: "All colours", feat: "Featured", low: "Price: low to high", high: "Price: high to low", none: "No pieces match these choices.", clear: "Clear filters", count: n => `${n} ${n === 1 ? "piece" : "pieces"}`, empty: "Your bag is empty.", start: "Start shopping", related: "Wear it with", backShop: "Shop all", less: "Decrease quantity", more: "Increase quantity",
-    sizeP: "Measure directly on the body, in centimetres. Between two sizes, take the larger.", bust: "Bust", waist: "Waist", hip: "Hips", aboutP: "EVAY makes women's formal wear. The line says it all: always suits. We start from the full suit, and every piece in it can be worn alone or with another.", missing: "This product isn't here.", cur: "EGP", lang: "العربية", orderT: "New order from the EVAY website" },
-};
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const find = id => PRODUCTS.find(p => p.id === id);
-let lang = load("evay-lang", "ar") === "en" ? "en" : "ar";
+const pickSaved = (k, list, d) => { const v = load(k, d); return Object.hasOwn(list, v) ? v : d; };
+let rates = RATES;
+let lang = pickSaved("evay-lang", LANGS, "ar"), cur = pickSaved("evay-cur", RATES.egp, "EGP");
 const saved = load("evay-bag", []);
 let bag = (Array.isArray(saved) ? saved : []).filter(i => i && find(i.id)?.colors.includes(i.color) && STORE.sizes.includes(i.size) && Number.isInteger(i.qty) && i.qty > 0 && i.qty < 100);
 let filter = { cat: "", q: "", size: "", color: "", sort: "" };
 let mix = { a: "laila", b: "yara", color: "black", size: 0 };
 let pick = {}, spot = 0, current = "";
 const shown = {};                       // colour chosen on each card
-const t = k => T[lang][k];
-const sep = () => lang === "ar" ? "، " : ", ";
-const money = n => `${n.toLocaleString("en-US")} ${t("cur")}`;
-const nameOf = p => p[lang][0];
-const cost = p => p.was ? `<span class="now">${money(p.price)}</span><s>${money(p.was)}</s>` : money(p.price);
+const t = (k, l = lang) => LANGS[l][k] ?? LANGS.en[k];
+const rtl = () => !!LANGS[lang]._rtl;
+const sep = (l = lang) => /ar|fa|ur/.test(l) ? "، " : /zh|ja/.test(l) ? "、" : ", ";
+const colorOf = (c, l) => t(c, l);
+const TYPE = { suits: "suit", blazers: "blazer", trousers: "trouser" }, CUT = { blazer: "single", double: "double", crop: "crop" };
+const nameOf = (p, l = lang) => {
+  if (p.title?.[l]) return p.title[l];
+  const n = p.name[/ar|fa|ur/.test(l) ? 0 : 1], k = t(TYPE[p.cat], l);
+  return /en|tr|hi|zh|ja|ko/.test(l) ? `${n} ${k}` : `${k[0].toLocaleUpperCase(l)}${k.slice(1)} ${n}`;
+};
+const descOf = p => p.text?.[lang] ?? [p.draw.top && t(CUT[p.draw.top]), p.draw.bottom && t(p.draw.bottom)].filter(Boolean).join(" + ");
+// Prices are kept in Egyptian pounds and converted for display.
+const price = (egp, c = cur, l = lang) => {
+  const n = egp * (c === "EGP" ? 1 : rates.egp[c]), o = { style: "currency", currency: c, numberingSystem: "latn" };
+  if (n >= 100) o.maximumFractionDigits = o.minimumFractionDigits = 0;
+  try { return new Intl.NumberFormat(l, o).format(n); } catch { return `${Math.round(n)} ${c}`; }
+};
+const money = egp => `<bdi>${price(egp)}</bdi>`;
+const cost = p => p.was ? `<span class="now">${money(p.price)}</span> <s>${money(p.was)}</s>` : money(p.price);
 const gone = p => STORE.sizes.every(s => p.out?.includes(s));
-const shot = (p, color) => p.photos?.length && color === p.colors[0] ? `<img src="${p.photos[0]}" alt="${nameOf(p)}" loading="lazy">` : garment.svg(p.draw, COLORS[color].hex, `${nameOf(p)}${sep()}${COLORS[color][lang]}`);
-const swatches = (list, on, attr) => `<div class="sw">${list.map(c => `<button type="button" ${attr}="${c}" aria-pressed="${c === on}" aria-label="${COLORS[c][lang]}" title="${COLORS[c][lang]}"><i style="background:${COLORS[c].hex}"></i></button>`).join("")}</div>`;
+const shot = (p, color) => p.photos?.length && color === p.colors[0] ? `<img src="${p.photos[0]}" alt="${nameOf(p)}" loading="lazy">` : garment.svg(p.draw, COLORS[color], `${nameOf(p)}${sep()}${colorOf(color)}`);
+const swatches = (list, on, attr) => `<div class="sw">${list.map(c => `<button type="button" ${attr}="${c}" aria-pressed="${c === on}" aria-label="${colorOf(c)}" title="${colorOf(c)}"><i style="background:${COLORS[c]}"></i></button>`).join("")}</div>`;
 const sizes = (on, attr, out = []) => `<div class="pick">${STORE.sizes.map(s => `<button type="button" ${attr}="${s}" aria-pressed="${s === on}" ${out.includes(s) ? `disabled aria-label="${s}, ${t("soldOut")}"` : ""}>${s}</button>`).join("")}</div>`;
 const card = p => { const c = shown[p.id] || p.colors[0]; return `<article class="card" data-card="${p.id}"><a href="#p-${p.id}"><div class="shot">${shot(p, c)}${gone(p) || p.was || p.isNew ? `<span class="tag">${t(gone(p) ? "soldOut" : p.was ? "sale" : "isNew")}</span>` : ""}</div><h3>${nameOf(p)}</h3><p class="price">${cost(p)}</p></a>${swatches(p.colors, c, "data-cc")}</article>`; };
 
-const heroArt = () => `<svg viewBox="8 14 484 536" aria-hidden="true"><g transform="translate(222 0)">${garment.figure({ top: "double", bottom: "wide" }, COLORS.ivory.hex)}</g><g transform="translate(-14 0)">${garment.figure({ top: "blazer", bottom: "straight" }, COLORS.burgundy.hex)}</g></svg>`;
+const heroArt = () => `<svg viewBox="8 14 484 536" aria-hidden="true"><g transform="translate(222 0)">${garment.figure({ top: "double", bottom: "wide" }, COLORS.ivory)}</g><g transform="translate(-14 0)">${garment.figure({ top: "blazer", bottom: "straight" }, COLORS.burgundy)}</g></svg>`;
 
 const views = {
   home: () => `<section class="dark band hero"><div><h1>${t("h1")}</h1><p>${t("hp")}</p><div class="row"><a class="btn" href="#suits">${t("shopS")}</a><a class="btn line" href="#mix">${t("mix")}</a></div></div><div class="pic frame">${heroArt()}</div></section>
   <div class="ticker" aria-hidden="true"><div>${"<span>EVAY. ALWAYS SUITS.</span><span>WOMEN FORMAL WEAR</span>".repeat(10)}</div></div>
-  <section class="band"><div class="top"><h2>${t("fresh")}</h2><div class="arrows">${arrow(-1)}${arrow(1)}</div></div><div class="rail" id="lead"><a class="lead" href="#shop">${garment.svg({ top: "coat" }, COLORS.ivory.hex)}<b>${t("lead")}</b><span>${t("seeAll")}</span></a>${PRODUCTS.filter(p => p.isNew).map(card).join("")}</div><div class="track"><i></i></div><p class="mid"><a class="btn" href="#shop">${t("all")}</a></p></section>
+  <section class="band"><div class="top"><h2>${t("fresh")}</h2><div class="arrows">${arrow(-1)}${arrow(1)}</div></div><div class="rail" id="lead"><a class="lead" href="#shop">${garment.svg({ top: "double", bottom: "wide" }, COLORS.ivory)}<b>${t("lead")}</b><span>${t("seeAll")}</span></a>${PRODUCTS.filter(p => p.isNew).map(card).join("")}</div><div class="track"><i></i></div><p class="mid"><a class="btn" href="#shop">${t("all")}</a></p></section>
   <section class="band" id="spot" style="padding-top:0">${spotlight()}</section>
-  <section class="band" style="padding-block:0"><div class="top"><h2>${t("collT")}</h2><div class="arrows">${arrow(-1)}${arrow(1)}</div></div><div class="rail big">${CATEGORIES.map((c, i) => { const [k, bg] = [["black", "#d9d4cc"], ["ivory", "#7b1831"], ["navy", "#cfd3da"], ["burgundy", "#ead9d6"], ["white", "#b98d5c"], ["olive", "#e3e0d2"]][i]; return `<a class="coll" style="background:${bg}" href="#${c.id}">${garment.svg(PRODUCTS.find(p => p.cat === c.id).draw, COLORS[k].hex)}<b>${c[lang]}</b></a>`; }).join("")}</div></section>
-  ${rail(CATEGORIES[1][lang], "blazers", PRODUCTS.filter(p => p.cat === "blazers"))}
-  <section class="edit" style="margin-top:clamp(36px,5vw,72px)">${garment.svg({ top: "coat" }, COLORS.camel.hex, "", "40 24 220 230")}<div><h2>${t("edT")}</h2><p>${t("edP")}</p><a class="btn" href="#dresses">${t("shopNow")}</a></div></section>
-  ${rail(CATEGORIES[4][lang], "shirts", PRODUCTS.filter(p => p.cat === "shirts"))}
-  ${STORE.stores.length ? `<section class="band" style="padding-bottom:0"><div class="band stores"><h2>${t("storesT")}</h2><ul>${STORE.stores.map(x => `<li>${x[lang]} ${x.map ? `<a href="${x.map}">${t("map")}</a>` : ""}</li>`).join("")}</ul></div></section>` : ""}
+  <section class="band" style="padding-block:0"><div class="top"><h2>${t("collT")}</h2></div><div class="rail big">${[["suits", "black", "#d9d4cc"], ["blazers", "ivory", "#7b1831"], ["trousers", "navy", "#cfd3da"]].map(([id, k, bg]) => `<a class="coll" style="background:${bg}" href="#${id}">${garment.svg(PRODUCTS.find(p => p.cat === id).draw, COLORS[k])}<b>${t(id)}</b></a>`).join("")}</div></section>
+  ${rail(t("blazers"), "blazers", PRODUCTS.filter(p => p.cat === "blazers"))}
+  <section class="edit" style="margin-top:clamp(36px,5vw,72px)">${garment.svg({ top: "double" }, COLORS.camel, "", "40 24 220 230")}<div><h2>${t("edT")}</h2><p>${t("edP")}</p><a class="btn" href="#blazers">${t("seeAll")}</a></div></section>
+  ${STORE.stores.length ? `<section class="band" style="padding-bottom:0"><div class="band stores"><h2>${t("storesT")}</h2><ul>${STORE.stores.map(x => `<li>${x[lang] || x.en || x.ar} ${x.map ? `<a href="${x.map}">${t("map")}</a>` : ""}</li>`).join("")}</ul></div></section>` : ""}
   ${block("suits")}
   <section class="dark band" id="mixer">${mixer()}</section>
   ${block("trousers")}`,
-  shop: () => `<section class="band"><div class="top"><h1>${filter.cat ? CATEGORIES.find(c => c.id === filter.cat)[lang] : t("all")}</h1><p class="note" id="count" role="status"></p></div>
+  shop: () => `<section class="band"><div class="top"><h1>${filter.cat ? t(filter.cat) : t("all")}</h1><p class="note" id="count" role="status"></p></div>
   <div class="filters"><label>${t("search")}<input id="f-q" type="search"></label>
   <label>${t("size")}<select id="f-size"><option value="">${t("anyS")}</option>${STORE.sizes.map(s => `<option>${s}</option>`).join("")}</select></label>
-  <label>${t("color")}<select id="f-color"><option value="">${t("anyC")}</option>${Object.entries(COLORS).map(([k, c]) => `<option value="${k}">${c[lang]}</option>`).join("")}</select></label>
+  <label>${t("color")}<select id="f-color"><option value="">${t("anyC")}</option>${Object.keys(COLORS).map(k => `<option value="${k}">${colorOf(k)}</option>`).join("")}</select></label>
   <label>${t("sort")}<select id="f-sort"><option value="">${t("feat")}</option><option value="low">${t("low")}</option><option value="high">${t("high")}</option></select></label></div>
   <p class="note" style="margin-bottom:22px" ${STORE.sample ? "" : "hidden"}>${t("sample")}</p><div id="list"></div></section>`,
-  product: p => { const c = pick.color; return `<section class="band"><a class="back" href="#shop">${t("backShop")}</a><div class="prod">${gallery(p, c)}<div><h1>${nameOf(p)}</h1><p class="price">${cost(p)}</p>
-  <fieldset><legend>${t("color")}: ${COLORS[c][lang]}</legend>${swatches(p.colors, c, "data-pc")}</fieldset><fieldset><legend>${t("size")}</legend>${sizes(pick.size, "data-ps", p.out)}</fieldset>
-  <div class="buy"><div class="row"><button class="btn" id="add" style="flex:1">${t("add")}</button><button class="btn line" id="buy" style="flex:1">${t("buyNow")}</button></div><p class="msg" id="msg" role="status"></p></div>${fold(t("desc"), p[lang][1], true)}${fold(t("care"), STORE.care[lang])}${fold(t("policy"), STORE.policy[lang])}${fold(t("sizes"), `<p>${t("sizeP")}</p>${views.table()}`)}</div></div></section>
+  product: p => { const c = pick.color; return `<section class="band"><a class="back" href="#shop">${t("all")}</a><div class="prod">${gallery(p, c)}<div><h1>${nameOf(p)}</h1><p class="price">${cost(p)}</p>
+  <fieldset><legend>${t("color")}: ${colorOf(c)}</legend>${swatches(p.colors, c, "data-pc")}</fieldset><fieldset><legend>${t("size")}</legend>${sizes(pick.size, "data-ps", p.out)}</fieldset>
+  <div class="buy"><div class="row"><button class="btn" id="add" style="flex:1">${t("add")}</button><button class="btn line" id="buy" style="flex:1">${t("buyNow")}</button></div><p class="msg" id="msg" role="status"></p></div>${fold(t("desc"), descOf(p), true)}${fold(t("care"), t("careP"))}${fold(t("policy"), STORE.policy[lang] || STORE.policy.en || STORE.policy.ar)}${fold(t("sizes"), `<p>${t("sizeP")}</p>${views.table()}`)}</div></div></section>
   <section class="band" style="padding-top:0"><div class="top"><h2>${t("related")}</h2></div><div class="grid">${PRODUCTS.filter(x => x.cat !== p.cat && x.cat !== "suits" && x.colors.some(k => p.colors.includes(k))).slice(0, 4).map(card).join("")}</div></section>`; },
   sizes: () => `<section class="band two"><div><h1>${t("sizes")}</h1><p>${t("sizeP")}</p><p ${STORE.sample ? "" : "hidden"}>${t("sample")}</p></div>${views.table()}</section>`,
   table: () => `<table><thead><tr><th>${t("size")}</th><th>${t("bust")}</th><th>${t("waist")}</th><th>${t("hip")}</th></tr></thead><tbody>${STORE.sizes.map((s, i) => `<tr><td><b>${s}</b></td><td>${84 + i * 4}</td><td>${66 + i * 4}</td><td>${92 + i * 4}</td></tr>`).join("")}</tbody></table>`,
@@ -65,15 +68,15 @@ const views = {
 
 const rail = (title, id, list) => `<section class="band" style="padding-bottom:0"><div class="top"><h2>${title}</h2><div class="arrows">${arrow(-1)}${arrow(1)}</div></div><div class="rail">${list.map(card).join("")}</div><p style="margin-top:18px"><a href="#${id}">${t("seeAll")}</a></p></section>`;
 const arrow = n => `<button data-go="${n}" aria-label="${t(n < 0 ? "prev" : "next")}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="${n < 0 ? "M15 5L8 12L15 19" : "M9 5L16 12L9 19"}"/></svg></button>`;
-const block = id => `<section class="band"><div class="top"><h2>${CATEGORIES.find(c => c.id === id)[lang]}</h2><a href="#${id}">${t("seeAll")}</a></div><div class="grid">${PRODUCTS.filter(p => p.cat === id).slice(0, 4).map(card).join("")}</div></section>`;
+const block = id => `<section class="band"><div class="top"><h2>${t(id)}</h2><a href="#${id}">${t("seeAll")}</a></div><div class="grid">${PRODUCTS.filter(p => p.cat === id).slice(0, 4).map(card).join("")}</div></section>`;
 function spotlight() {
   const p = find(STORE.featured), c = p.colors[0];
-  return `<div class="spot"><a class="shot frame" href="#p-${p.id}">${shot(p, c)}</a><div><p>${t("spot")}</p><h2>${nameOf(p)}</h2><p class="price" style="font-size:22px;margin:8px 0">${cost(p)}</p><p>${p[lang][1]}</p><fieldset><legend>${t("size")}</legend>${sizes(spot, "data-ss", p.out)}</fieldset><div class="buy"><button class="btn" id="spotBuy">${t("add")}</button><p class="msg" id="spotMsg" role="status"></p></div></div></div>`;
+  return `<div class="spot"><a class="shot frame" href="#p-${p.id}">${shot(p, c)}</a><div><p>${t("spot")}</p><h2>${nameOf(p)}</h2><p class="price" style="font-size:22px;margin:8px 0">${cost(p)}</p><p>${descOf(p)}</p><fieldset><legend>${t("size")}</legend>${sizes(spot, "data-ss", p.out)}</fieldset><div class="buy"><button class="btn" id="spotBuy">${t("add")}</button><p class="msg" id="spotMsg" role="status"></p></div></div></div>`;
 }
 function gallery(p, c) {
-  const pics = p.photos?.length && c === p.colors[0] ? p.photos.map((x, i) => `<img src="${x}" alt="${nameOf(p)}, ${t("view")(i + 1)}">`)
-    : [shot(p, c), ...(p.draw.top ? ["70 30 160 200"] : ["85 44 130 160"]).map(v => garment.svg(p.draw, COLORS[c].hex, `${nameOf(p)}, ${t("details")}`, v))];
-  return `<div class="gal"><div class="slides">${pics.map((x, i) => `<div class="shot ${i ? "" : "frame"}">${x}</div>`).join("")}</div><div class="dots">${pics.map((x, i) => `<button data-dot="${i}" aria-label="${t("view")(i + 1)}" ${i ? "" : "aria-current=true"}><i></i></button>`).join("")}</div></div>`;
+  const pics = p.photos?.length && c === p.colors[0] ? p.photos.map((x, i) => `<img src="${x}" alt="${nameOf(p)}, ${t("picture")} ${i + 1}">`)
+    : [shot(p, c), ...(p.draw.top ? ["70 30 160 200"] : ["85 44 130 160"]).map(v => garment.svg(p.draw, COLORS[c], `${nameOf(p)}, ${t("picture")} 2`, v))];
+  return `<div class="gal"><div class="slides">${pics.map((x, i) => `<div class="shot ${i ? "" : "frame"}">${x}</div>`).join("")}</div><div class="dots">${pics.map((x, i) => `<button data-dot="${i}" aria-label="${t("picture")} ${i + 1}" ${i ? "" : "aria-current=true"}><i></i></button>`).join("")}</div></div>`;
 }
 const fold = (title, body, open) => body ? `<details ${open ? "open" : ""}><summary>${title}</summary><div>${body}</div></details>` : "";
 const over = () => $("header").classList.toggle("over", current === "home" && scrollY < 40);
@@ -101,18 +104,18 @@ function mixer() {
   const out = [...(a.out || []), ...(b.out || [])];
   if (out.includes(mix.size)) mix.size = 0;
   const opt = (cats, on, attr) => `<div class="pick">${PRODUCTS.filter(p => cats.includes(p.cat)).map(p => `<button type="button" ${attr}="${p.id}" aria-pressed="${p.id === on}">${nameOf(p)}</button>`).join("")}</div>`;
-  return `<div class="build"><div class="stage frame">${garment.svg({ top: a.draw.top, bottom: b.draw.bottom }, COLORS[mix.color].hex, `${nameOf(a)} + ${nameOf(b)}${sep()}${COLORS[mix.color][lang]}`)}</div><div><h2>${t("mix")}</h2><p style="margin-top:12px;color:#cfccc8">${t("mixP")}</p>
-  <fieldset><legend>${t("jacket")}</legend>${opt(["blazers"], a.id, "data-ma")}</fieldset><fieldset><legend>${t("under")}</legend>${opt(["trousers", "skirts"], b.id, "data-mb")}</fieldset>
-  <fieldset><legend>${t("color")}: ${COLORS[mix.color][lang]}</legend>${swatches(both, mix.color, "data-mc")}</fieldset><fieldset><legend>${t("size")}</legend>${sizes(mix.size, "data-ms", out)}</fieldset>
+  return `<div class="build"><div class="stage frame">${garment.svg({ top: a.draw.top, bottom: b.draw.bottom }, COLORS[mix.color], `${nameOf(a)} + ${nameOf(b)}${sep()}${colorOf(mix.color)}`)}</div><div><h2>${t("mix")}</h2><p style="margin-top:12px;color:#cfccc8">${t("mixP")}</p>
+  <fieldset><legend>${t("blazers")}</legend>${opt(["blazers"], a.id, "data-ma")}</fieldset><fieldset><legend>${t("trousers")}</legend>${opt(["trousers"], b.id, "data-mb")}</fieldset>
+  <fieldset><legend>${t("color")}: ${colorOf(mix.color)}</legend>${swatches(both, mix.color, "data-mc")}</fieldset><fieldset><legend>${t("size")}</legend>${sizes(mix.size, "data-ms", out)}</fieldset>
   <div class="sum"><b class="price">${money(a.price + b.price)}</b><button class="btn" id="addSet">${t("addSet")}</button></div><p class="msg" id="mixMsg" role="status" style="color:#fff"></p></div></div>`;
 }
 
 function list() {
   const q = filter.q.trim().toLowerCase();
-  let r = PRODUCTS.filter(p => (!filter.cat || p.cat === filter.cat) && (!filter.color || p.colors.includes(filter.color)) && (!filter.size || (p.sizes || STORE.sizes).includes(+filter.size)) && (!q || [...p.ar, ...p.en].join(" ").toLowerCase().includes(q)));
+  let r = PRODUCTS.filter(p => (!filter.cat || p.cat === filter.cat) && (!filter.color || p.colors.includes(filter.color)) && (!filter.size || (p.sizes || STORE.sizes).includes(+filter.size)) && (!q || [...p.name, nameOf(p), nameOf(p, "en"), nameOf(p, "ar")].join(" ").toLowerCase().includes(q)));
   if (filter.sort) r = [...r].sort((a, b) => filter.sort === "low" ? a.price - b.price : b.price - a.price);
   if (filter.color) for (const p of r) shown[p.id] = filter.color;
-  $("#count").textContent = t("count")(r.length);
+  $("#count").textContent = `${t("pieces")}: ${r.length}`;
   $("#list").innerHTML = r.length ? `<div class="grid">${r.map(card).join("")}</div>` : `<div class="empty"><p>${t("none")}</p><button class="btn" id="clear">${t("clear")}</button></div>`;
 }
 const redraw = (el, html) => {          // keep keyboard focus on the control just used
@@ -125,7 +128,7 @@ function route(keep) {
   const h = location.hash.slice(1) || "home", p = h.startsWith("p-") && find(h.slice(2));
   const m = $("#main");
   if (p) { if (pick.id !== p.id) pick = { id: p.id, color: shown[p.id] || p.colors[0], size: 0 }; m.innerHTML = views.product(p); }
-  else if (h === "shop" || CATEGORIES.some(c => c.id === h)) {
+  else if (h === "shop" || CATEGORIES.includes(h)) {
     filter.cat = h === "shop" ? "" : h; m.innerHTML = views.shop();
     for (const k of ["q", "size", "color", "sort"]) $("#f-" + k).value = filter[k];
     list();
@@ -140,11 +143,19 @@ function route(keep) {
 }
 
 function chrome() {
-  document.documentElement.lang = lang; document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  document.documentElement.lang = lang; document.documentElement.dir = rtl() ? "rtl" : "ltr";
   $$("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
   $$("[data-l]").forEach(e => e.setAttribute("aria-label", t(e.dataset.l)));
-  $("#lang").textContent = t("lang");
-  const links = CATEGORIES.map(c => [c.id, c[lang]]);
+  $("#lang").textContent = `${lang.toUpperCase()} · ${cur}`;
+  $("#lang").setAttribute("aria-label", `${t("language")}: ${LANGS[lang]._name}, ${t("currency")}: ${cur}`);
+  const names = new Intl.DisplayNames([lang, "en"], { type: "currency" }), first = ["EGP", "SAR", "AED", "KWD", "QAR", "USD", "EUR", "GBP"];
+  $("#l-lang").innerHTML = Object.entries(LANGS).map(([k, l]) => `<option value="${k}" lang="${k}">${l._name}</option>`).join("");
+  const opt = c => `<option value="${c}">${c} · ${names.of(c)}</option>`;
+  $("#l-cur").innerHTML = first.map(opt).join("") + "<hr>" + Object.keys(RATES.egp).filter(c => !first.includes(c)).map(opt).join("");
+  $("#l-lang").value = lang; $("#l-cur").value = cur;
+  $("#rate").textContent = `${t("rateNote")} ${rates.date}`;
+  $("#convert").hidden = cur === "EGP"; $("#convert").textContent = `${t("rateNote")} ${rates.date}`;
+  const links = CATEGORIES.map(c => [c, t(c)]);
   $("#nav").innerHTML = [["shop", t("all")], ...links].map(([h, x]) => `<a href="#${h}">${x}</a>`).join("");
   $("#fcats").innerHTML = links.map(([h, x]) => `<li><a href="#${h}">${x}</a></li>`).join("");
   $("#sample").hidden = !STORE.sample; $("#wa").hidden = !STORE.whatsapp;
@@ -156,8 +167,8 @@ const total = () => bag.reduce((s, i) => s + find(i.id).price * i.qty, 0);
 function drawBag() {
   save("evay-bag", bag);
   $("#bagN").textContent = bag.reduce((s, i) => s + i.qty, 0);
-  $("#has").hidden = !bag.length; $("#tot").textContent = money(total());
-  redraw($("#items"), bag.map((i, n) => { const p = find(i.id); return `<div class="item"><div class="shot">${shot(p, i.color)}</div><div><h3>${nameOf(p)}</h3><p class="note">${COLORS[i.color][lang]}${sep()}${t("size")} ${i.size}</p><div class="qty"><button data-minus="${n}" aria-label="${t("less")}">−</button><b>${i.qty}</b><button data-plus="${n}" aria-label="${t("more")}">+</button></div></div><span class="price">${money(p.price * i.qty)}</span></div>`; }).join("") || `<div class="empty"><p>${t("empty")}</p><button class="btn" id="startShop">${t("start")}</button></div>`);
+  $("#has").hidden = !bag.length; $("#tot").innerHTML = money(total()) + (cur === "EGP" ? "" : `<small><bdi>${price(total(), "EGP")}</bdi></small>`);
+  redraw($("#items"), bag.map((i, n) => { const p = find(i.id); return `<div class="item"><div class="shot">${shot(p, i.color)}</div><div><h3>${nameOf(p)}</h3><p class="note">${colorOf(i.color)}${sep()}${t("size")} ${i.size}</p><div class="qty"><button data-minus="${n}" aria-label="${t("less")}">−</button><b>${i.qty}</b><button data-plus="${n}" aria-label="${t("more")}">+</button></div></div><span class="price">${money(p.price * i.qty)}</span></div>`; }).join("") || `<div class="empty"><p>${t("empty")}</p><button class="btn" id="startShop">${t("all")}</button></div>`);
 }
 function put(id, color, size) {
   const i = bag.find(i => i.id === id && i.color === color && i.size === size);
@@ -166,10 +177,13 @@ function put(id, color, size) {
 }
 const step = n => { [1, 2, 3].forEach(i => $("#s" + i).hidden = i !== n); $("#copied").textContent = ""; };
 const openBag = () => { step(1); if (!$("#bag").open) $("#bag").showModal(); };
+// EVAY reads the order, so it is written in Arabic or English whatever the shopper's language, and in Egyptian pounds.
 function orderText() {
-  const v = id => $("#c-" + id).value.trim();
-  return [t("orderT"), "", ...bag.map(i => `${i.qty} × ${nameOf(find(i.id))}${sep()}${COLORS[i.color][lang]}${sep()}${t("size")} ${i.size}: ${money(find(i.id).price * i.qty)}`), `${t("total")}: ${money(total())}`, "",
-    ...["name", "phone", "city", "address"].map(k => `${t(k)}: ${v(k)}`), ...(v("notes") ? [`${t("notes")}: ${v("notes")}`] : [])].join("\n");
+  const l = lang === "ar" ? "ar" : "en", v = id => $("#c-" + id).value.trim(), egp = n => price(n, "EGP", l);
+  return [l === "ar" ? "طلب جديد من موقع EVAY" : "New order from the EVAY website", "",
+    ...bag.map(i => { const p = find(i.id); return `${i.qty} × ${nameOf(p, l)}${sep(l)}${colorOf(i.color, l)}${sep(l)}${t("size", l)} ${i.size}: ${egp(p.price * i.qty)}`; }),
+    `${t("total", l)}: ${egp(total())}${cur === "EGP" ? "" : ` (≈ ${price(total(), cur, l)})`}`, "",
+    ...["name", "phone", "country", "city", "address"].map(k => `${t(k, l)}: ${v(k)}`), ...(v("notes") ? [`${t("notes", l)}: ${v("notes")}`] : [])].join("\n");
 }
 
 $("#main").addEventListener("click", e => {
@@ -181,7 +195,7 @@ $("#main").addEventListener("click", e => {
     redraw($("#main"), views.product(p)); $(".slides").scrollLeft = at; $$("#main details").forEach((x, i) => x.open = open[i]); watch(p); return;
   }
   if (d.ss) { spot = +d.ss; redraw($("#spot"), spotlight()); return; }
-  if (d.go) { const r = b.closest("section").querySelector(".rail"); r.scrollBy({ left: +d.go * (lang === "ar" ? -1 : 1) * r.clientWidth * .8, behavior: "smooth" }); return; }
+  if (d.go) { const r = b.closest("section").querySelector(".rail"); r.scrollBy({ left: +d.go * (rtl() ? -1 : 1) * r.clientWidth * .8, behavior: "smooth" }); return; }
   if (d.dot) { $(".slides").children[+d.dot].scrollIntoView({ behavior: "smooth", block: "nearest", inline: "start" }); return; }
   if (b.id === "spotBuy") { if (!spot) return void ($("#spotMsg").textContent = t("pickSize")); put(STORE.featured, find(STORE.featured).colors[0], spot); openBag(); }
   if (b.id === "buy") { if (addPick()) { openBag(); step(2); } }
@@ -212,7 +226,19 @@ $("#back1").onclick = () => step(1);
 $("#back2").onclick = () => step(2);
 $("#order").addEventListener("submit", e => { e.preventDefault(); const x = orderText(); $("#orderText").value = x; if (STORE.whatsapp) $("#wa").href = `https://wa.me/${STORE.whatsapp}?text=${encodeURIComponent(x)}`; step(3); });
 $("#copy").onclick = async () => { try { await navigator.clipboard.writeText($("#orderText").value); $("#copied").textContent = t("copied"); } catch { $("#orderText").select(); $("#copied").textContent = t("copyNo"); } };
-$("#lang").onclick = () => { lang = lang === "ar" ? "en" : "ar"; save("evay-lang", lang); chrome(); route(true); };
+const refresh = () => { chrome(); route(true); };
+$("#lang").onclick = () => $("#loc").showModal();
+$("#locX").onclick = () => $("#loc").close();
+$("#loc").addEventListener("click", e => e.target === e.currentTarget && e.currentTarget.close());
+$("#l-lang").onchange = e => { lang = e.target.value; save("evay-lang", lang); refresh(); };
+$("#l-cur").onchange = e => { cur = e.target.value; save("evay-cur", cur); refresh(); };
+// Today's rates, where the page is allowed to load them. rates.js is the backup.
+fetch("https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/egp.min.json").then(r => r.ok ? r.json() : Promise.reject()).then(d => {
+  if (!/^\d{4}-\d\d-\d\d$/.test(d.date) || d.date <= RATES.date) return;
+  const egp = { ...RATES.egp };
+  for (const c in egp) { const n = d.egp[c.toLowerCase()]; if (n > 0) egp[c] = n; }
+  rates = { date: d.date, egp }; if (cur !== "EGP") refresh();
+}).catch(() => {});
 addEventListener("hashchange", () => route());
 chrome(); route();
 }

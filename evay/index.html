@@ -3,20 +3,21 @@
 <head>
 <meta charset="utf-8">
 <title>EVAY formal wear</title>
-<meta name="claude:search" content="Online store for EVAY, a women's formal wear brand, in Arabic and English. Scroll collections of suits, blazers, trousers and shirts, filter by size and colour, open a product with gallery and size chart, mix a suit from separates, fill a bag and prepare an order. Black, white and wine look with corner brackets and drawn garments. Also: fashion shop, boutique website.">
+<meta name="claude:search" content="Online store for EVAY, a women's formal wear brand: suits, blazers and trousers. Choose from 17 languages and every world currency, filter by size and colour, open a product with gallery and size chart, mix a suit from a blazer and trousers, fill a bag and prepare an order. Black, white and wine look with corner brackets and drawn garments. Also: fashion shop, boutique website.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="EVAY. Always suits. Women formal wear.">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@400;600;700&family=Noto+Serif:wdth,wght@75,700&family=Noto+Sans:wght@400;600&display=swap">
 <style>
-:root{color-scheme:light;--ink:#0b0b0c;--soft:#5c5a58;--line:#d5d2ce;--field:#ebe9e6;--wine:#7b1831;--head:"Noto Kufi Arabic","Noto Serif",serif;--text:"Noto Kufi Arabic","Noto Sans",Tahoma,sans-serif}
-html[lang=en]{--head:"Noto Serif",Georgia,serif;--text:"Noto Sans",Arial,sans-serif}
+:root{color-scheme:light;--ink:#0b0b0c;--soft:#5c5a58;--line:#d5d2ce;--field:#ebe9e6;--wine:#7b1831;--head:"Noto Serif",Georgia,"Songti SC","Hiragino Mincho ProN",serif;--text:"Noto Sans",Arial,"PingFang SC","Hiragino Sans","Apple SD Gothic Neo",sans-serif}
+[dir=rtl]{--head:"Noto Kufi Arabic","Noto Serif",serif;--text:"Noto Kufi Arabic","Noto Sans",Tahoma,sans-serif}
+:is([lang=zh],[lang=ja],[lang=ko]) body{word-break:keep-all;overflow-wrap:anywhere;line-break:strict}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:80px}
 body{margin:0;background:#fff;color:var(--ink);font:16px/1.65 var(--text);overflow-x:clip}
 h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}
 h1,h2{font-family:var(--head);font-weight:700;line-height:1.25;text-wrap:balance}
-html[lang=en] :is(h1,h2){font-stretch:75%;line-height:1.08}
+[dir=ltr] :is(h1,h2){font-stretch:75%;line-height:1.14}[lang=hi] :is(h1,h2){line-height:1.35}
 h1{font-size:clamp(34px,4.6vw,52px)}h2{font-size:clamp(26px,3vw,36px)}h3{font-size:16px;font-weight:600}
 a{color:inherit}svg{display:block}
 button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
@@ -24,7 +25,7 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
 .dark :focus-visible{outline-color:#fff}
 .band{padding:clamp(36px,5vw,72px) max(16px,5vw,calc((100vw - 1240px)/2))}
 .dark{background:var(--ink);color:#fff}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:10px 28px;border:2px solid var(--ink);background:var(--ink);color:#fff;text-decoration:none;font-weight:600}
+.btn{display:inline-flex;text-align:center;align-items:center;justify-content:center;min-height:50px;padding:10px 28px;border:2px solid var(--ink);background:var(--ink);color:#fff;text-decoration:none;font-weight:600}
 .btn:hover{background:var(--wine);border-color:var(--wine)}
 .btn.line{background:none;color:inherit;border-color:currentColor}.btn.line:hover{background:var(--ink);color:#fff}
 .dark .btn{background:#fff;color:var(--ink);border-color:#fff}.dark .btn.line{background:none;color:#fff}.dark .btn:hover{background:var(--wine);border-color:var(--wine);color:#fff}
@@ -55,7 +56,7 @@ nav a{display:block;text-decoration:none;padding:15px 0;font-size:19px;border-bo
 @keyframes run{to{transform:translateX(-50%)}}@media(prefers-reduced-motion:reduce){.ticker div{animation:none}}
 .rail{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin-inline:-16px;padding:4px 16px;scroll-padding-inline:16px}
 .rail>*{flex:0 0 clamp(170px,23.4%,290px);scroll-snap-align:start}
-.rail.big>*{flex-basis:clamp(240px,31.6%,390px)}
+.rail.big>*{flex-basis:calc((100% - 32px)/3)}
 .arrows{display:flex;gap:8px}.arrows button{width:46px;height:46px;border:1px solid var(--ink);background:none;padding:10px}.arrows button:hover{background:var(--ink);color:#fff}[dir=rtl] .arrows svg{transform:scaleX(-1)}
 .track{height:4px;background:var(--line);max-width:760px;margin:28px auto}.track i{display:block;height:100%;width:20%;background:var(--ink)}
 .mid{text-align:center}
@@ -64,7 +65,7 @@ nav a{display:block;text-decoration:none;padding:15px 0;font-size:19px;border-bo
 .spot{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr);gap:5vw;align-items:center}.spot .shot{margin:0;aspect-ratio:1;--c:80px;--w:11px;padding:34px}
 .edit{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);background:var(--wine);color:#fff}.edit>svg{width:100%;height:min(74vh,640px);background:#8d2440}.edit>div{align-self:center;padding:40px 6vw}.edit p{margin:14px 0 26px;font-size:17px}.edit .btn{background:#fff;color:var(--ink);border-color:#fff}.edit .btn:hover{background:var(--ink);border-color:var(--ink);color:#fff}
 .stores{background:var(--field)}.stores li{padding:14px 0;border-bottom:1px solid var(--line)}
-.price s{font-weight:400;color:var(--soft);margin-inline-start:8px}.price .now{color:var(--wine)}
+.price s{font-weight:400;color:var(--soft);white-space:nowrap}.price .now{margin-inline-end:4px;white-space:nowrap}.price .now{color:var(--wine)}
 .gal{position:relative}.gal .slides{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}.gal .slides>*{flex:0 0 100%;scroll-snap-align:start;margin:0}
 .dots{display:flex;justify-content:center}.dots button{width:44px;height:44px;border:0;background:none;padding:16px}.dots i{display:block;width:12px;height:12px;border:2px solid var(--ink)}.dots [aria-current] i{background:var(--ink)}
 details{border-top:1px solid var(--ink)}details:last-of-type{border-bottom:1px solid var(--ink)}summary{cursor:pointer;padding:15px 0;font-weight:600;list-style:none;display:flex;justify-content:space-between}summary::-webkit-details-marker{display:none}summary::after{content:"+";font-size:22px;line-height:1.2}[open]>summary::after{content:"−"}details>div{padding-bottom:18px}
@@ -119,7 +120,7 @@ dialog>div{padding:18px 20px 28px}
 .item{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
 .item .shot{margin:0;padding:6px}
 .qty{display:flex;align-items:center;gap:4px;margin-top:6px}.qty button{width:44px;height:44px;border:1px solid var(--line);background:none}.qty b{min-width:30px;text-align:center}
-.tot{display:flex;justify-content:space-between;font-size:19px;font-weight:600;padding:18px 0}
+.tot small{display:block;font-size:14px;font-weight:400;color:var(--soft);text-align:end}.tot{display:flex;justify-content:space-between;font-size:19px;font-weight:600;padding:18px 0}
 form{display:grid;gap:14px}dialog .btn{width:100%}
 #orderText{min-height:210px;direction:inherit;font-size:16px;margin:14px 0}
 .stackb{display:grid;gap:10px}
@@ -131,7 +132,7 @@ form{display:grid;gap:14px}dialog .btn{width:100%}
  .hero,.build,.prod,.two,.spot,.edit{grid-template-columns:minmax(0,1fr);gap:26px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 12px}
  .filters{grid-template-columns:1fr 1fr}.filters label:first-child{grid-column:1/-1}
  .pic svg{height:400px}.build .stage svg{height:380px}.shot{padding:12px}footer{grid-template-columns:1fr 1fr}footer>div:first-child{grid-column:1/-1}
- .tools{gap:0}.tools button{padding:0 6px}.logo svg{max-width:80px}footer .logo svg{max-width:none}#lang{font-size:14px}
+ .tools{gap:0}.tools button{padding:0 6px}.logo svg{max-width:80px}footer .logo svg{max-width:none}#lang{font-size:13px;white-space:nowrap}
  .hero .btn{flex:1;padding-inline:12px}.edit>svg{height:380px}.edit>div{padding:4px 20px 44px}.rail{gap:12px}.rail>*{flex-basis:44%}.rail.big>*{flex-basis:66%}.lead{padding:12px}.lead b{font-size:21px}#bar .btn{padding-inline:16px}
 }
 </style>
@@ -151,15 +152,18 @@ form{display:grid;gap:14px}dialog .btn{width:100%}
 </footer>
 
 <dialog id="menu" aria-labelledby="menuT"><div><div class="dh"><h2 id="menuT" data-t="menu"></h2><button id="menuX" data-t="close"></button></div><nav id="nav"></nav></div></dialog>
+<dialog id="loc" aria-labelledby="locT"><div><div class="dh"><h2 id="locT"><span data-t="language"></span> · <span data-t="currency"></span></h2><button id="locX" data-t="close"></button></div>
+<div class="stackb" style="gap:18px"><label><span data-t="language"></span><select id="l-lang"></select></label><label><span data-t="currency"></span><select id="l-cur"></select></label><p class="note" id="rate"></p></div></div></dialog>
 <div id="bar" hidden></div>
 <dialog id="bag" aria-labelledby="bagT"><div>
   <div class="dh"><h2 id="bagT" data-t="bag"></h2><button id="close" data-t="close"></button></div>
-  <section id="s1"><div id="items"></div><div id="has"><p class="tot"><span data-t="total"></span><span id="tot"></span></p><button class="btn" id="toForm" data-t="checkout"></button></div></section>
+  <section id="s1"><div id="items"></div><div id="has"><p class="tot"><span data-t="total"></span><span id="tot"></span></p><p class="note" id="convert" style="margin-bottom:14px"></p><button class="btn" id="toForm" data-t="checkout"></button></div></section>
   <section id="s2" hidden>
     <form id="order">
       <label><span data-t="name"></span><input id="c-name" required autocomplete="name" maxlength="80"></label>
       <label><span data-t="phone"></span><input id="c-phone" required type="tel" inputmode="tel" autocomplete="tel" dir="ltr" pattern="[+0-9 ]{8,18}"></label>
-      <label><span data-t="city"></span><input id="c-city" required autocomplete="address-level1" maxlength="60"></label>
+      <label><span data-t="country"></span><input id="c-country" required autocomplete="country-name" maxlength="60"></label>
+      <label><span data-t="city"></span><input id="c-city" required autocomplete="address-level2" maxlength="60"></label>
       <label><span data-t="address"></span><input id="c-address" required autocomplete="street-address" maxlength="200"></label>
       <label><span data-t="notes"></span><input id="c-notes" maxlength="300"></label>
       <button class="btn" data-t="review"></button><button class="btn line" type="button" id="back1" data-t="backBag"></button>
@@ -182,6 +186,8 @@ form{display:grid;gap:14px}dialog .btn{width:100%}
 <g id="full"><use href="#word"/><path d="M571.6 90.75H719.9V240.9M116.35 185.5V335.7H264.6" fill="none" stroke="currentColor" stroke-width="19.5"/></g>
 </defs></svg>
 
+<script src="i18n.js"></script>
+<script src="rates.js"></script>
 <script src="products.js"></script>
 <script src="garments.js"></script>
 <script src="app.js"></script>
