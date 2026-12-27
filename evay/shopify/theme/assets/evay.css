@@ -104,3 +104,5 @@ html[dir=rtl] .ev-arrows svg{transform:scaleX(-1)}
 .ev-foot{grid-template-columns:1fr 1fr}
 .ev-foot>*:first-child,.ev-foot>*:last-child{grid-column:1/-1}
 }
+.ev-stage.ev-frame::before{top:18px;right:18px}
+.ev-stage.ev-frame::after{bottom:18px;left:18px}
