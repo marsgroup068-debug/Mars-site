@@ -8,7 +8,7 @@
       {% render 'evay-buy', product: product, now: true %}
       {% if product.description != blank %}<details open><summary>{{ 'evay.desc' | t }}</summary><div>{{ product.description }}</div></details>{% endif %}
       <details><summary>{{ 'evay.sizes' | t }}</summary><div><p>{{ 'evay.size_text' | t }}</p>{% render 'evay-chart' %}</div></details>
-      {% for page in section.settings.pages %}<details><summary>{{ page.title | escape }}</summary><div>{{ page.content }}</div></details>{% endfor %}
+      {% for block in section.blocks %}{% assign page = block.settings.page %}{% if page != blank %}<details {{ block.shopify_attributes }}><summary>{{ page.title | escape }}</summary><div>{{ page.content }}</div></details>{% endif %}{% endfor %}
     </div>
   </div>
   <script type="application/ld+json">{{ product | structured_data }}</script>
@@ -21,5 +21,5 @@
   </ul>
 </section>
 {% schema %}
-{"name":"EVAY product","enabled_on":{"templates":["product"]},"settings":[{"type":"page_list","id":"pages","label":"Extra information","info":"Each page opens under the size guide, such as delivery and exchange."}]}
+{"name":"EVAY product","enabled_on":{"templates":["product"]},"blocks":[{"type":"page","name":"Extra information","settings":[{"type":"page","id":"page","label":"Page","info":"Opens under the size guide, such as delivery and exchange."}]}]}
 {% endschema %}
