@@ -1,0 +1,18 @@
+{% assign c = section.settings.collection %}
+{% if c.products.size > 0 or request.design_mode %}
+<section class="ev ev-band" id="evp-{{ section.id }}">
+  <div class="ev-top"><h2>{% if section.settings.heading != blank %}{{ section.settings.heading | escape }}{% elsif c != blank %}{% render 'evay-name', collection: c %}{% endif %}</h2>
+    {% if section.settings.layout == 'rail' %}<div class="ev-arrows">
+      <button type="button" data-ev-go="-1" aria-label="{{ 'evay.previous' | t }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 5L8 12L15 19"/></svg></button>
+      <button type="button" data-ev-go="1" aria-label="{{ 'evay.next' | t }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 5L16 12L9 19"/></svg></button>
+    </div>{% else %}<a href="{{ c.url }}">{{ 'evay.see_all' | t }}</a>{% endif %}
+  </div>
+  <ul role="list" class="{% if section.settings.layout == 'rail' %}ev-rail{% else %}ev-grid{% endif %}">
+    {% if section.settings.lead_image %}<li><a class="ev-lead" href="{{ c.url }}">{{ section.settings.lead_image | image_url: width: 600 | image_tag: loading: 'lazy' }}<b>{{ 'evay.lead' | t }}</b><span>{{ 'evay.see_all' | t }}</span></a></li>{% endif %}
+    {% for product in c.products limit: section.settings.count %}<li>{% render 'evay-card', product: product %}</li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% schema %}
+{"name":"EVAY products","settings":[{"type":"collection","id":"collection","label":"Collection"},{"type":"text","id":"heading","label":"Heading","info":"Empty: the collection's name, translated."},{"type":"select","id":"layout","label":"Layout","options":[{"value":"rail","label":"Carousel"},{"value":"grid","label":"Grid"}],"default":"rail"},{"type":"range","id":"count","label":"Products","min":2,"max":12,"step":1,"default":8},{"type":"image_picker","id":"lead_image","label":"Opening card image"}],"presets":[{"name":"EVAY products"}]}
+{% endschema %}

@@ -1,0 +1,11 @@
+<div class="ev ev-dark ev-band ev-foot">
+  <div>{% if section.settings.logo %}<a href="{{ routes.root_url }}">{{ section.settings.logo | image_url: width: 500 | image_tag: loading: 'lazy' }}</a>{% endif %}<p class="ev-line">{{ section.settings.line | escape }}</p></div>
+  <ul role="list">
+    {% for link in section.settings.menu.links %}<li><a href="{{ link.url }}">{% if link.type == 'collection_link' %}{% render 'evay-name', collection: link.object %}{% elsif link.type == 'catalog_link' %}{{ 'evay.shop_all' | t }}{% else %}{{ link.title | escape }}{% endif %}</a></li>{% endfor %}
+    {% if section.settings.facebook != blank %}<li><a href="{{ section.settings.facebook }}" rel="noopener">{{ 'evay.facebook' | t }}</a></li>{% endif %}
+  </ul>
+  <div><label for="ev-currency">{{ 'evay.currency' | t }}</label><select id="ev-currency" data-base="{{ shop.currency }}"><option value="">{{ shop.currency }}</option></select><small>{{ 'evay.currency_note' | t }}</small></div>
+</div>
+{% schema %}
+{"name":"EVAY footer","enabled_on":{"groups":["footer"]},"settings":[{"type":"image_picker","id":"logo","label":"Logo"},{"type":"text","id":"line","label":"Tagline","default":"EVAY. ALWAYS SUITS."},{"type":"link_list","id":"menu","label":"Menu","default":"main-menu"},{"type":"url","id":"facebook","label":"Facebook"}],"presets":[{"name":"EVAY footer"}]}
+{% endschema %}

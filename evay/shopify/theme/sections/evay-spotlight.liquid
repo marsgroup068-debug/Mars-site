@@ -1,0 +1,14 @@
+{% assign p = section.settings.product %}
+{% if p != blank %}
+<section class="ev ev-band"><div class="ev-spot">
+  <a class="ev-shot ev-frame" href="{{ p.url }}">{% if p.featured_media %}{{ p.featured_media | image_url: width: 900 | image_tag: loading: 'lazy' }}{% endif %}</a>
+  <div><p>{{ 'evay.featured' | t }}</p><h2>{{ p.title | escape }}</h2>
+    {% render 'evay-price', product: p %}
+    <div>{{ p.description }}</div>
+    <p style="margin-top:20px"><a class="ev-btn" href="{{ p.url }}">{{ 'evay.choose' | t }}</a></p>
+  </div>
+</div></section>
+{% endif %}
+{% schema %}
+{"name":"EVAY featured piece","settings":[{"type":"product","id":"product","label":"Product"}],"presets":[{"name":"EVAY featured piece"}]}
+{% endschema %}

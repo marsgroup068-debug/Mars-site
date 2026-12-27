@@ -1,0 +1,22 @@
+{% assign tops = section.settings.tops %}{% assign bottoms = section.settings.bottoms %}
+{% if tops.products.size > 0 and bottoms.products.size > 0 %}
+<section class="ev ev-dark ev-band" id="evay-builder">
+  <form class="ev-build">
+    <div class="ev-stage ev-frame"><img data-img="a" alt=""><img data-img="b" alt=""></div>
+    <div>
+      {% assign d = 'evay.build' | t %}<h2>{{ section.settings.heading | default: d }}</h2>
+      <p style="margin-top:12px;color:#cfccc8">{{ 'evay.build_text' | t }}</p>
+      <fieldset><legend>{% render 'evay-name', collection: tops %}</legend><div class="ev-pick" data-list="a"></div></fieldset>
+      <fieldset><legend>{% render 'evay-name', collection: bottoms %}</legend><div class="ev-pick" data-list="b"></div></fieldset>
+      <fieldset><legend>{{ 'evay.color' | t }}</legend><div class="ev-pick" data-list="color"></div></fieldset>
+      <fieldset><legend>{{ 'evay.size' | t }}</legend><div class="ev-pick" data-list="size"></div></fieldset>
+      <div class="ev-sum"><b class="ev-price" data-total></b><button class="ev-btn">{{ 'evay.add_set' | t }}</button></div>
+      <p class="ev-msg" role="status" data-msg></p>
+    </div>
+  </form>
+  <script type="application/json">{"a":{% render 'evay-pieces', collection: tops %},"b":{% render 'evay-pieces', collection: bottoms %},"money":{{ shop.money_format | json }},"none":{{ 'evay.no_match' | t | json }},"pick":{{ 'evay.pick_size' | t | json }},"fail":{{ 'evay.failed' | t | json }},"add":{{ routes.cart_add_url | json }},"cart":{{ routes.cart_url | json }}}</script>
+</section>
+{% endif %}
+{% schema %}
+{"name":"EVAY suit builder","settings":[{"type":"collection","id":"tops","label":"Blazers"},{"type":"collection","id":"bottoms","label":"Trousers"},{"type":"text","id":"heading","label":"Heading"},{"type":"paragraph","content":"The first option of each product is the colour, the second is the size."}],"presets":[{"name":"EVAY suit builder"}]}
+{% endschema %}

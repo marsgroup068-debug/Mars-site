@@ -1,0 +1,4 @@
+<div class="ev ev-ticker" aria-hidden="true"><div>{% for i in (1..20) %}<span>{{ section.settings.a | escape }}</span><span>{{ section.settings.b | escape }}</span>{% endfor %}</div></div>
+{% schema %}
+{"name":"EVAY ticker","settings":[{"type":"text","id":"a","label":"First line","default":"EVAY. ALWAYS SUITS."},{"type":"text","id":"b","label":"Second line","default":"WOMEN FORMAL WEAR"}],"presets":[{"name":"EVAY ticker"}]}
+{% endschema %}

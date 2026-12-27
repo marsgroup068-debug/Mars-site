@@ -1,0 +1,13 @@
+{%- doc -%}
+  Collection name, translated for the EVAY collections.
+  @param {collection} collection - The collection
+  @example
+  {% render 'evay-name', collection: collection %}
+{%- enddoc -%}
+{%- case collection.handle -%}
+{%- when 'suits' -%}{{ 'evay.suits' | t }}
+{%- when 'blazers' -%}{{ 'evay.blazers' | t }}
+{%- when 'trousers' -%}{{ 'evay.trousers' | t }}
+{%- when 'new-in' -%}{{ 'evay.new_in' | t }}
+{%- else -%}{{ collection.title | escape }}
+{%- endcase -%}

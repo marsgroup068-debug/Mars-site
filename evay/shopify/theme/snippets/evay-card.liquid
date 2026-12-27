@@ -1,0 +1,16 @@
+{% doc %}
+  EVAY product card.
+  @param {product} product - The product to show
+  @example
+  {% render 'evay-card', product: product %}
+{% enddoc %}
+<div class="ev-card">
+  <a href="{{ product.url }}">
+    <div class="ev-shot">
+      {% if product.featured_media %}{{ product.featured_media | image_url: width: 700 | image_tag: loading: 'lazy', widths: '240,400,700', sizes: '(max-width:700px) 45vw, 300px' }}{% else %}{{ 'product-apparel-1' | placeholder_svg_tag }}{% endif %}
+      {% if product.available == false %}<span class="ev-tag">{{ 'evay.sold_out' | t }}</span>{% elsif product.compare_at_price > product.price %}<span class="ev-tag">{{ 'evay.sale' | t }}</span>{% elsif product.tags contains 'new' %}<span class="ev-tag">{{ 'evay.new' | t }}</span>{% endif %}
+    </div>
+    <h3>{{ product.title | escape }}</h3>
+    {% render 'evay-price', product: product %}
+  </a>
+</div>
