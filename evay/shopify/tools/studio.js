@@ -1,0 +1,20 @@
+const {chromium}=require('playwright'),fs=require('fs'),g=require('./cloth.js');const E='/home/user/Mars-site/evay/',O=E+'shopify/images/';
+const {PRODUCTS}=new Function(fs.readFileSync(E+'products.js','utf8')+';return {PRODUCTS}')();const P=g.PAL;
+const BG='radial-gradient(ellipse at 42% 32%,#f7f5f2 0,#ebe8e3 48%,#d6d1ca 100%)';
+const svg=(vb,inner,st='')=>`<svg viewBox="${vb.join(' ')}" preserveAspectRatio="xMidYMid meet" style="position:absolute;${st||'inset:0;width:100%;height:100%'}">${inner}</svg>`;
+const one=(d,c)=>g.floor(d)+g.cast(d)+g.fig(d,P[c]);
+const jobs=[];
+for(const x of PRODUCTS)for(const c of x.colors)jobs.push([`${x.id}-${c}.jpg`,900,1200,BG,svg(g.box(x.draw),g.defs()+one(x.draw,c),'left:6%;top:6%;width:88%;height:88%'),1.5]);
+const VB=[5,6,290,606];
+for(const x of PRODUCTS.filter(p=>p.cat!=='suits'))for(const c of x.colors)jobs.push([`cut-${x.id}-${c}.png`,580,1212,'',svg(VB,g.defs()+(x.draw.top?g.fig(x.draw,P[c]):`<g transform="translate(0 148)">${g.fig(x.draw,P[c])}</g>`)),1.3]);
+const at=(x,y,k,d,c)=>`<g transform="translate(${x} ${y}) scale(${k})">${g.floor(d)}${g.fig(d,P[c])}</g>`;
+jobs.push(['evay-hero-3.png',1200,1200,'',svg([-20,0,660,660],g.defs()+at(-20,30,.94,{top:'double',bottom:'wide'},'ivory')+at(358,30,.94,{top:'crop',bottom:'straight'},'camel')+at(150,24,1.04,{top:'blazer',bottom:'straight'},'burgundy')),1.5]);
+jobs.push(['evay-suits-3.jpg',960,1200,'radial-gradient(ellipse at 42% 30%,#ece7de,#cfc8bc 60%,#b9b1a3)',svg([-60,-5,420,640],g.defs()+one({top:'double',bottom:'wide'},'black'))]);
+jobs.push(['evay-blazers-3.jpg',960,1200,'radial-gradient(ellipse at 42% 30%,#a32a48,#7b1831 55%,#4d0c1d)',svg([-20,-25,340,390],g.defs()+one({top:'blazer'},'ivory'))]);
+jobs.push(['evay-trousers-3.jpg',960,1200,'radial-gradient(ellipse at 42% 30%,#dfe3ea,#bcc3cf 60%,#a0a9b8)',svg([0,5,300,480],g.defs()+one({bottom:'wide'},'navy'))]);
+jobs.push(['evay-lead-3.jpg',900,1200,'radial-gradient(ellipse at 42% 30%,#a32a48,#7b1831 55%,#4d0c1d)',svg([-40,-5,380,640],g.defs()+one({top:'double',bottom:'wide'},'ivory'))]);
+jobs.push(['evay-editorial-3.jpg',1300,1100,'radial-gradient(ellipse at 40% 25%,#a83350,#7b1831 60%,#520d20)',svg([38,18,224,190],g.defs()+g.cast({top:'double'},'',.35)+g.fig({top:'double'},P.camel)),1.4]);
+(async()=>{fs.mkdirSync(O,{recursive:true});const only=process.argv[2];const J=only?jobs.filter(j=>j[0].match(only)):jobs;const b=await chromium.launch();
+await Promise.all([0,1,2,3].map(async k=>{for(let i=k;i<J.length;i+=4){const[n,w,h,bg,html,s=1]=J[i];const p=await b.newPage({viewport:{width:w,height:h},deviceScaleFactor:s});
+await p.setContent(`<style>*{margin:0}body{width:${w}px;height:${h}px;position:relative;overflow:hidden;${bg?`background:${bg}`:''}}</style>${html}`);
+await p.screenshot({path:O+n,...(n.endsWith('jpg')?{type:'jpeg',quality:88}:{omitBackground:!bg})});await p.close()}}));await b.close();console.log(J.length)})()
