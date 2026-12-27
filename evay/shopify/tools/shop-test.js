@@ -8,7 +8,7 @@ const html=`<!doctype html><html lang=en><script type="importmap">{"imports":{"@
 <cart-items-component data-section-id="cart-drawer"></cart-items-component>
 <div id=p data-ev-product><div data-gal></div><p data-price></p>${buy}${J(A)}</div>
 <section id=c data-ev-collection><div data-filters><div data-f-colors></div><div data-f-sizes></div><button data-clear hidden>x</button></div><b data-count></b><select data-sort><option value=a>a<option value=b>b</select><ul>${card(A)}${card(B)}${card(C)}</ul><p data-none hidden></p></section>
-<section id="evay-builder"><form class="ev-build"><div class="ev-stage"><img data-img=b><img data-img=a></div><div data-list=a></div><div data-list=b></div><span data-color-name></span><div data-sw></div><div data-list=size></div><b data-total></b><button class="ev-btn">set</button><p data-msg data-pick="PICK" data-fail="FAIL" data-none="NONE"></p></form>${J({a:[A,C],b:[B]})}</section>
+<section id="evay-builder"><form class="ev-build"><div class="ev-stage"><img data-img=b><img data-img=a></div><div data-list=a></div><div data-list=b></div><span data-color-name></span><div data-sw></div><i data-size-name=a>SA</i><div data-list=sizeA></div><i data-size-name=b>SB</i><div data-list=sizeB></div><b data-total></b><button class="ev-btn">set</button><p data-msg data-pick="PICK" data-fail="FAIL" data-none="NONE"></p></form>${J({a:[A,C],b:[B]})}</section>
 <script type=module src="/evay-shop.js"></script></body></html>`;
 (async()=>{const b=await chromium.launch(),p=await b.newPage();const err=[],posts=[];let bad=false;p.on('pageerror',e=>err.push(e.message));
 await p.route('**/*',r=>{const u=new URL(r.request().url());const f=(b,t)=>r.fulfill({body:b,contentType:t});
@@ -29,9 +29,12 @@ ok('add product',posts[0]?.items[0].id==111&&posts[0].sections=='cart-drawer');o
 await p.click('#c [data-f-colors] [aria-label=Navy]');ok('filter colour',await t('#c [data-count]')=='2'&&(await p.getAttribute('#c li:nth-child(2) img','src')).includes('dana-Navy'));
 await p.click('#c [data-clear]');ok('clear',await t('#c [data-count]')=='3');
 await p.click('#c li:nth-child(1) [data-quick] button:text-is("38")');await p.waitForTimeout(150);ok('quick add',posts[1]?.items[0].id==101);
-await p.click('#evay-builder .ev-btn');ok('builder size',await t('#evay-builder [data-msg]')=='PICK');
-await p.click('#evay-builder [data-list=size] span:text-is("36")');ok('builder total',await t('#evay-builder [data-total]')=='LE 2,006');
-await p.click('#evay-builder .ev-btn');await p.waitForTimeout(150);ok('builder adds two',posts[2]?.items.map(x=>x.id).join()=='100,500');
+await p.click('#evay-builder .ev-btn');ok('builder asks for both sizes',await t('#evay-builder [data-msg]')=='SA + SB: PICK');
+await p.click('#evay-builder [data-list=sizeA] span:text-is("36")');await p.click('#evay-builder .ev-btn');ok('builder asks for the missing size',await t('#evay-builder [data-msg]')=='SB: PICK');
+await p.click('#evay-builder [data-list=sizeB] span:text-is("40")');ok('builder total',await t('#evay-builder [data-total]')=='LE 2,006');
+await p.click('#evay-builder .ev-btn');await p.waitForTimeout(150);ok('builder adds two different sizes',posts[2]?.items.map(x=>x.id).join()=='100,502');
+await p.click('#evay-builder [data-sw] [aria-label=Camel]');ok('sold-out size drops for its piece only',await p.isChecked('#evay-builder input[name=sizeA][value="36"]')&&!await p.locator('#evay-builder input[name=sizeB]:checked').count());
+await p.click('#evay-builder [data-sw] [aria-label=Black]');await p.click('#evay-builder [data-list=sizeB] span:text-is("40")');
 bad=true;await p.click('#evay-builder .ev-btn');await p.waitForTimeout(150);ok('refusal shown',await t('#evay-builder [data-msg]')=='FAIL');
 await p.click('#p [data-now]');await p.waitForURL('**/cart/111:1');ok('buy now',true);
 await p.goto('http://shop.test/?variant=110');ok('variant link',await t('#p [data-color-name]')=='Camel');

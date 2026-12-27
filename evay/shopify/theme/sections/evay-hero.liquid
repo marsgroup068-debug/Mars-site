@@ -1,7 +1,7 @@
 <section class="ev ev-dark ev-hero">
   <div class="ev-hero-in">
     <div class="ev-hero-text">
-      {% assign d = 'evay.hero_title' | t %}<h1 class="ev-h1">{{ section.settings.heading | default: d }}</h1>
+      {% assign d = 'evay.hero_title' | t %}<h1 class="ev-h1">{% assign t = section.settings.heading | default: d %}{% render 'evay-words', text: t %}</h1>
       {% assign d = 'evay.hero_text' | t %}<p>{{ section.settings.text | default: d }}</p>
       <div class="ev-row">
         {% assign d = 'evay.shop_suits' | t %}<a class="ev-btn" href="{{ section.settings.link | default: routes.all_products_collection_url }}">{{ section.settings.button | default: d }}</a>

@@ -1,5 +1,5 @@
 <div class="ev ev-dark ev-band ev-foot">
-  <div>{% if section.settings.logo %}<a href="{{ routes.root_url }}">{{ section.settings.logo | image_url: width: 500 | image_tag: loading: 'lazy' }}</a>{% endif %}<p class="ev-line">{{ section.settings.line | escape }}</p></div>
+  <div><a href="{{ routes.root_url }}">{% if section.settings.logo == blank or section.settings.logo.src contains 'evay-logo' %}{% render 'evay-logo', full: true %}{% else %}{{ section.settings.logo | image_url: width: 500 | image_tag: loading: 'lazy' }}{% endif %}</a><p class="ev-line">{{ section.settings.line | escape }}</p></div>
   <ul role="list">
     {% for link in section.settings.menu.links %}<li><a href="{{ link.url }}">{% if link.type == 'collection_link' %}{% render 'evay-name', collection: link.object %}{% elsif link.type == 'catalog_link' %}{{ 'evay.shop_all' | t }}{% else %}{{ link.title | escape }}{% endif %}</a></li>{% endfor %}
     {% if section.settings.facebook != blank %}<li><a href="{{ section.settings.facebook }}" rel="noopener">{{ 'evay.facebook' | t }}</a></li>{% endif %}

@@ -123,37 +123,56 @@ function collection(root) {
   draw();
 }
 
+// The new piece comes in from its own side while the frame closes on it and lets go.
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+function bring(im, src, from) {
+  const had = im.getAttribute('src');
+  if (had === src) return false;
+  im.src = src;
+  if (had && !calm) im.decode().catch(() => {}).then(() => im.animate([{ transform: `translateY(${from}%)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 480, easing: 'cubic-bezier(.16,1,.3,1)' }));
+  return !!had;
+}
+function snap(stage) {
+  if (calm) return;
+  for (const [pseudoElement, move] of [['::before', 'translate(-20px,20px)'], ['::after', 'translate(20px,-20px)']]) stage.animate([{ transform: 'none' }, { transform: move, offset: 0.35 }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.32,.72,0,1)', pseudoElement });
+}
+
 function builder(root) {
-  const D = data(root), pick = { a: 0, b: Math.min(1, D.b.length - 1), color: '', size: '' }, msg = $('[data-msg]', root), stage = $('.ev-stage', root);
-  const at = p => [D.a[pick.a], D.b[pick.b]].map(d => variant(d, pick.color, p));
+  const D = data(root), pick = { a: 0, b: Math.min(1, D.b.length - 1), color: '', sizeA: '', sizeB: '' }, msg = $('[data-msg]', root), stage = $('.ev-stage', root);
+  const chosen = () => [variant(D.a[pick.a], pick.color, pick.sizeA), variant(D.b[pick.b], pick.color, pick.sizeB)];
   function draw() {
     const a = D.a[pick.a], b = D.b[pick.b], colors = a.c.filter(c => b.c.some(x => x.v === c.v));
     if (!colors.some(c => c.v === pick.color)) pick.color = colors[0]?.v ?? '';
-    const sizes = sizesOf(a).filter(s => sizesOf(b).includes(s)), ok = s => at(s).every(v => v?.[OPEN]);
-    if (!ok(pick.size)) pick.size = '';
     const set = k => v => { pick[k] = v; draw(); };
     radios($('[data-list=a]', root), 'a', D.a.map((p, i) => [i, p.t]), pick.a, set('a'));
     radios($('[data-list=b]', root), 'b', D.b.map((p, i) => [i, p.t]), pick.b, set('b'));
-    radios($('[data-list=size]', root), 'size', sizes.map(s => [s, s, !ok(s)]), pick.size, set('size'));
+    // Each piece keeps its own size, so the two can differ.
+    for (const [k, d] of [['sizeA', a], ['sizeB', b]]) {
+      const ok = s => variant(d, pick.color, s)?.[OPEN];
+      if (!ok(pick[k])) pick[k] = '';
+      radios($(`[data-list=${k}]`, root), k, sizesOf(d).map(s => [s, s, !ok(s)]), pick[k], set(k));
+    }
     swatches($('[data-sw]', root), colors, pick.color, set('color'));
     const col = colors.find(c => c.v === pick.color);
     $('[data-color-name]', root).textContent = col?.l ?? '';
     const ca = a.c.find(c => c.v === pick.color), cb = b.c.find(c => c.v === pick.color), pair = !ca?.z || !cb?.z;
     stage.classList.toggle('ev-pair', pair);
-    for (const [k, d, c] of [['a', a, ca], ['b', b, cb]]) {
+    let moved = false;
+    for (const [k, d, c, from] of [['a', a, ca, -9], ['b', b, cb, 9]]) {
       const im = $(`[data-img=${k}]`, root);
       im.onerror = () => { im.onerror = null; stage.classList.add('ev-pair'); $('[data-img=a]', root).src = pics(a, pick.color)[0]; $('[data-img=b]', root).src = pics(b, pick.color)[0]; };
-      im.src = pair ? pics(d, pick.color)[0] ?? '' : c.z; im.alt = `${d.t}, ${col?.l ?? ''}`;
+      moved = bring(im, pair ? pics(d, pick.color)[0] ?? '' : c.z, from) || moved; im.alt = `${d.t}, ${col?.l ?? ''}`;
     }
-    const [x, y] = at(pick.size);
+    if (moved) snap(stage);
+    const [x, y] = chosen();
     $('[data-total]', root).textContent = money(a, (x ?? a.v[0])[PRICE] + (y ?? b.v[0])[PRICE]);
     msg.textContent = colors.length ? '' : msg.dataset.none;
   }
   $('form', root).addEventListener('submit', e => {
     e.preventDefault();
-    const v = at(pick.size);
     if (!pick.color) return;
-    if (!v.every(Boolean)) { msg.textContent = msg.dataset.pick; return; }
+    const v = chosen(), missing = ['a', 'b'].filter((k, i) => !v[i]);
+    if (missing.length) { msg.textContent = `${missing.map(k => $(`[data-size-name=${k}]`, root).textContent).join(' + ')}: ${msg.dataset.pick}`; return; }
     run($('.ev-btn', root), msg, () => add(root, v.map(x => x[ID])));
   });
   draw();

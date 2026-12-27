@@ -1,0 +1,8 @@
+{%- doc -%}
+  Wraps each word so a heading can rise word by word.
+  @param {string} text - The heading
+  @example
+  {% render 'evay-words', text: 'Always suits' %}
+{%- enddoc -%}
+{%- assign words = text | strip | split: ' ' -%}
+{%- for w in words -%}<span class="ev-w"><span style="--i:{{ forloop.index0 }}">{{ w | escape }}</span></span>{% unless forloop.last %} {% endunless %}{%- endfor -%}

@@ -1,4 +1,4 @@
-<section class="ev ev-dark ev-band ev-two ev-about"><div><h1>{{ 'evay.about' | t }}</h1><p class="ev-lede">{{ 'evay.about_text' | t }}</p><p><a class="ev-btn" href="{{ routes.all_products_collection_url }}">{{ 'evay.shop_all' | t }}</a></p></div>{% if section.settings.image %}{{ section.settings.image | image_url: width: 1200 | image_tag }}{% endif %}</section>
+<section class="ev ev-dark ev-band ev-two ev-about"><div><h1>{{ 'evay.about' | t }}</h1><p class="ev-lede">{{ 'evay.about_text' | t }}</p><p><a class="ev-btn" href="{{ routes.all_products_collection_url }}">{{ 'evay.shop_all' | t }}</a></p></div>{% if section.settings.image == blank or section.settings.image.src contains 'evay-logo' %}{% render 'evay-logo', full: true %}{% else %}{{ section.settings.image | image_url: width: 1200 | image_tag }}{% endif %}</section>
 {% schema %}
 {"name":"EVAY about","settings":[{"type":"image_picker","id":"image","label":"Image"}]}
 {% endschema %}

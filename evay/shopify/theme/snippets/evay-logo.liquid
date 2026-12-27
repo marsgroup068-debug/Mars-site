@@ -1,0 +1,15 @@
+{%- doc -%}
+  The EVAY logo as shapes, so its letters and corners can move.
+  @param {boolean} [full] - Draws the two corners around the name
+  @example
+  {% render 'evay-logo', full: true %}
+{%- enddoc -%}
+<svg class="ev-logo{% if full %} ev-logo-full{% endif %}" viewBox="{% if full %}104 78 628 270{% else %}243 159 360 107{% endif %}" role="img" aria-label="EVAY" fill="currentColor">
+  <svg x="243" y="159" width="360" height="107" viewBox="243 159 360 107">
+    <g transform="translate(243.96 264.69)"><path style="--i:0" d="M49.66-19.47V0H1.44Q0 0 0-1.17V-103.38Q0-104.55 1.44-104.55H49.66V-85.59H20V-61.95H61.03Q62.47-61.95 62.47-60.77V-44.17Q62.47-43 61.03-43H20V-19.47Z"/></g>
+    <g transform="translate(323.93 264.69)"><path style="--i:1" d="M54.5-85.08H74.63L41.95-.66Q41.7 0 40.77 0T39.47-.66L.13-102.98Q-.3-104.55 1.31-104.55H19.08Q20.2-104.55 20.39-103.77L40.78-46.78Z"/></g>
+    <g transform="translate(416.71 264.69)"><path style="--i:2" d="M82.08-1.56Q82.3 0 80.89 0H62.86Q61.95 0 61.69-.78L41.03-59.08 20.66-.78Q20.4 0 19.34 0H1.44Q-.3 0 .13-1.56L39.73-103.77Q40-104.55 41.03-104.55T42.34-103.77Z"/></g>
+    <g transform="translate(517.33 264.69)"><path style="--i:3" d="M59.33-84.56H83.64L58.42-49.14V-1.17Q58.42 0 56.98 0H39.86Q38.42 0 38.42-1.17V-49.14Q29-62.6 19.41-75.92L.27-102.59Q-.5-104.55 1.56-104.55H22.22Q23.2-104.55 23.53-104.16L48.36-69.27Z"/></g>
+  </svg>
+  {% if full %}<g class="ev-logo-c" fill="none" stroke="currentColor" stroke-width="19.5"><path pathLength="1" d="M571.6 90.75H719.9V240.9"/><path pathLength="1" d="M264.6 335.7H116.35V185.5"/></g>{% endif %}
+</svg>

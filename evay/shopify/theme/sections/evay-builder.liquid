@@ -9,7 +9,11 @@
       <fieldset><legend>{% render 'evay-name', collection: tops %}</legend><div class="ev-pick" data-list="a"></div></fieldset>
       <fieldset><legend>{% render 'evay-name', collection: bottoms %}</legend><div class="ev-pick" data-list="b"></div></fieldset>
       <fieldset><legend>{{ 'evay.color' | t }}: <span data-color-name></span></legend><div class="ev-sw" data-sw></div></fieldset>
-      <fieldset><legend>{{ 'evay.size' | t }}</legend><div class="ev-pick" data-list="size"></div></fieldset>
+      <p class="ev-hint">{{ 'evay.mix_sizes' | t }}</p>
+      <div class="ev-sizes">
+        <fieldset><legend data-size-name="a">{{ 'evay.blazer_size' | t }}</legend><div class="ev-pick" data-list="sizeA"></div></fieldset>
+        <fieldset><legend data-size-name="b">{{ 'evay.trousers_size' | t }}</legend><div class="ev-pick" data-list="sizeB"></div></fieldset>
+      </div>
       <div class="ev-sum"><b class="ev-price" data-total></b><button class="ev-btn">{{ 'evay.add_set' | t }}</button></div>
       <p class="ev-msg" role="status" data-msg data-pick="{{ 'evay.pick_size' | t | escape }}" data-fail="{{ 'evay.failed' | t | escape }}" data-none="{{ 'evay.no_match' | t | escape }}"></p>
     </div>

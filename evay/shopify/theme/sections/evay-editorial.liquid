@@ -1,6 +1,6 @@
 <section class="ev ev-edit">
-  {% if section.settings.image %}{{ section.settings.image | image_url: width: 1300 | image_tag: loading: 'lazy', widths: '500,900,1300', sizes: '(max-width:700px) 100vw, 55vw' }}{% endif %}
-  <div>
+  {% if section.settings.image %}<div class="ev-frame ev-edit-pic">{{ section.settings.image | image_url: width: 1300 | image_tag: loading: 'lazy', widths: '500,900,1300', sizes: '(max-width:700px) 100vw, 55vw' }}</div>{% endif %}
+  <div class="ev-edit-text">
     {% assign d = 'evay.edit_title' | t %}<h2>{{ section.settings.heading | default: d }}</h2>
     {% assign d = 'evay.edit_text' | t %}<p>{{ section.settings.text | default: d }}</p>
     <a class="ev-btn" href="{{ section.settings.link | default: routes.all_products_collection_url }}">{{ 'evay.see_all' | t }}</a>

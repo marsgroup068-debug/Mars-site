@@ -1,0 +1,8 @@
+{%- doc -%}
+  Opening on the home page: the logo is drawn, then its corners open onto the page.
+  Plays once per visit, never for people who ask for less motion.
+  @example
+  {% render 'evay-intro' %}
+{%- enddoc -%}
+<div class="ev-intro" aria-hidden="true"><div class="ev-intro-bg"></div><div class="ev-intro-logo">{% render 'evay-logo' %}</div><i></i><i></i></div>
+<script>try{if(!matchMedia('(prefers-reduced-motion:reduce)').matches&&!sessionStorage.getItem('evay-intro')){document.documentElement.classList.add('ev-intro-on');sessionStorage.setItem('evay-intro','1')}}catch(e){}</script>

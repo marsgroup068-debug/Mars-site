@@ -6,6 +6,7 @@
       <h1>{{ product.title | escape }}</h1>
       {% render 'evay-price', product: product %}
       {% render 'evay-buy', product: product, now: true %}
+      {% if product.type == 'Suits' %}<p class="ev-mix">{{ 'evay.mix_sizes' | t }} <a href="{{ routes.root_url }}#evay-builder">{{ 'evay.build' | t }}</a></p>{% endif %}
       {% if product.description != blank %}<details open><summary>{{ 'evay.desc' | t }}</summary><div>{{ product.description }}</div></details>{% endif %}
       <details><summary>{{ 'evay.sizes' | t }}</summary><div><p>{{ 'evay.size_text' | t }}</p>{% render 'evay-chart' %}</div></details>
       {% for block in section.blocks %}{% assign page = block.settings.page %}{% if page != blank %}<details {{ block.shopify_attributes }}><summary>{{ page.title | escape }}</summary><div>{{ page.content }}</div></details>{% endif %}{% endfor %}

@@ -60,7 +60,7 @@ html[dir=rtl] .ev-arrows svg{transform:scaleX(-1)}
 .ev-tile:hover b{background:var(--ev-ink);color:#fff}
 .ev-edit{display:grid;grid-template-columns:1.2fr 1fr;background:var(--ev-wine);color:#fff}
 .ev-edit img{display:block;width:100%;height:min(74vh,640px);object-fit:cover}
-.ev-edit>div{align-self:center;padding:40px 6vw}
+.ev-edit-text{align-self:center;padding:40px 6vw}
 .ev-edit p{margin:14px 0 26px;font-size:17px}
 .ev-spot{display:grid;grid-template-columns:.8fr 1fr;gap:5vw;align-items:center}
 .ev-spot .ev-shot{margin:0;aspect-ratio:1}
@@ -98,7 +98,7 @@ html[dir=rtl] .ev-arrows svg{transform:scaleX(-1)}
 .ev .ev-tiles{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
 .ev-tiles>*{flex:0 0 66%;scroll-snap-align:start}
 .ev-hero img,.ev-edit img{height:380px}
-.ev-edit>div{padding:4px 20px 44px}
+.ev-edit-text{padding:4px 20px 44px}
 .ev-lead{padding:12px}
 .ev-lead b{font-size:20px}
 .ev-foot{grid-template-columns:1fr 1fr}
