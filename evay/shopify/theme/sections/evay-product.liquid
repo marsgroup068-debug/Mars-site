@@ -1,0 +1,25 @@
+<section class="ev ev-band ev-prod-band">
+  <div class="ev-prod" data-ev-product data-gallery>
+    <div class="ev-gal" data-gal>{% if product.featured_media %}<div class="ev-shot ev-frame">{{ product.featured_media | image_url: width: 1400 | image_tag: loading: 'eager', fetchpriority: 'high' }}</div>{% endif %}</div>
+    <div class="ev-info">
+      <p class="ev-soft"><a href="{{ routes.all_products_collection_url }}">{{ 'evay.shop_all' | t }}</a></p>
+      <h1>{{ product.title | escape }}</h1>
+      {% render 'evay-price', product: product %}
+      {% render 'evay-buy', product: product, now: true %}
+      {% if product.description != blank %}<details open><summary>{{ 'evay.desc' | t }}</summary><div>{{ product.description }}</div></details>{% endif %}
+      <details><summary>{{ 'evay.sizes' | t }}</summary><div><p>{{ 'evay.size_text' | t }}</p>{% render 'evay-chart' %}</div></details>
+      {% for page in section.settings.pages %}<details><summary>{{ page.title | escape }}</summary><div>{{ page.content }}</div></details>{% endfor %}
+    </div>
+  </div>
+  <script type="application/ld+json">{{ product | structured_data }}</script>
+</section>
+<section class="ev ev-band ev-tight">
+  <div class="ev-top"><h2>{{ 'evay.related' | t }}</h2></div>
+  <ul role="list" class="ev-grid">
+    {%- assign n = 0 -%}
+    {%- for p in collections['all'].products -%}{%- if p.type != product.type and p.type != 'Suits' and n < 4 -%}{%- assign n = n | plus: 1 -%}<li>{% render 'evay-card', product: p %}</li>{%- endif -%}{%- endfor -%}
+  </ul>
+</section>
+{% schema %}
+{"name":"EVAY product","enabled_on":{"templates":["product"]},"settings":[{"type":"page_list","id":"pages","label":"Extra information","info":"Each page opens under the size guide, such as delivery and exchange."}]}
+{% endschema %}

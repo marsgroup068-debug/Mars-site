@@ -1,0 +1,31 @@
+{%- doc -%}
+  Colours, sizes and pictures of a product as JSON for evay-shop.js.
+  A picture belongs to a colour when the colour's name is in the picture's alt text.
+  @param {product} product - The product
+  @example
+  {% render 'evay-data', product: product %}
+{%- enddoc -%}
+{%- liquid
+  assign cp = 0
+  assign sp = 0
+  for o in product.options_with_values
+    case o.name
+      when 'Color', 'color', 'Colour', 'اللون'
+        assign cp = o.position
+      when 'Size', 'size', 'المقاس'
+        assign sp = o.position
+    endcase
+  endfor
+  assign ci = cp | minus: 1
+  assign si = sp | minus: 1
+  assign cut = product.handle | split: '-' | first
+-%}
+{"t":{{ product.title | json }},"u":{{ product.url | json }},"f":"{% render 'evay-money', price: 0 %}","c":[
+{%- if cp > 0 -%}{%- for v in product.options_with_values[ci].values -%}
+{%- capture k -%}{% render 'evay-color', name: v %}{%- endcapture -%}{%- capture h -%}{% render 'evay-color', name: v, part: 'hex' %}{%- endcapture -%}{%- capture l -%}{% render 'evay-color', name: v, part: 'label' %}{%- endcapture -%}
+{%- capture im -%}{%- for m in product.images -%}{%- assign a = m.alt | downcase -%}{%- if a contains k -%}{{ m | image_url: width: 1400 | json }},{%- endif -%}{%- endfor -%}{%- endcapture -%}
+{"v":{{ v | json }},"k":{{ k | json }},"h":{{ h | json }},"l":{{ l | json }},"i":[{{ im | append: '|' | remove: ',|' | remove: '|' }}]{% if product.tags contains 'sample' and product.type != 'Suits' %},"z":{{ 'cut-' | append: cut | append: '-' | append: k | append: '.png' | file_url | json }}{% endif %}}{% unless forloop.last %},{% endunless %}
+{%- endfor -%}{%- endif -%}
+],"m":[{%- for m in product.images limit: 12 -%}{{ m | image_url: width: 1400 | json }}{% unless forloop.last %},{% endunless %}{%- endfor -%}],"v":[
+{%- for v in product.variants -%}[{{ v.id }},{% if cp > 0 %}{{ v.options[ci] | json }}{% else %}""{% endif %},{% if sp > 0 %}{{ v.options[si] | json }}{% else %}{{ v.title | json }}{% endif %},{% if v.available %}1{% else %}0{% endif %},{{ v.price }},{{ v.compare_at_price | default: 0 }}]{% unless forloop.last %},{% endunless %}{%- endfor -%}
+]}

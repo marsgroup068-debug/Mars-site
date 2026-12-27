@@ -1,0 +1,10 @@
+{%- doc -%}
+  A price, written the Egyptian way in Arabic.
+  @param {number} price - The price in the smallest unit
+  @example
+  {% render 'evay-money', price: product.price %}
+{%- enddoc -%}
+{%- if shop.currency == 'EGP' -%}
+  {%- assign n = price | money_without_currency | remove: '.00' -%}
+  {%- if request.locale.iso_code == 'ar' -%}{{ n }} ج.م.{%- else -%}LE {{ n }}{%- endif -%}
+{%- else -%}{{ price | money }}{%- endif -%}

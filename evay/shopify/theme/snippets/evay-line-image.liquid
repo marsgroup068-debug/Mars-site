@@ -1,0 +1,23 @@
+{%- doc -%}
+  Address of the picture that shows a bag line's own colour.
+  @param {line_item} item - The bag line
+  @example
+  {% render 'evay-line-image', item: item %}
+{%- enddoc -%}
+{%- liquid
+  assign pic = item.image
+  if item.variant.image == blank
+    for o in item.options_with_values
+      assign n = o.value | downcase
+      for m in item.product.images
+        assign a = m.alt | downcase
+        assign tail = a | split: ', ' | last
+        if tail == n
+          assign pic = m
+          break
+        endif
+      endfor
+    endfor
+  endif
+  echo pic | image_url: width: 250
+-%}

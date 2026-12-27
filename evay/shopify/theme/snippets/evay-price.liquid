@@ -4,4 +4,4 @@
   @example
   {% render 'evay-price', product: product %}
 {%- enddoc -%}
-<p class="ev-price">{% if product.compare_at_price > product.price %}<span class="ev-now">{{ product.price | money }}</span> <s>{{ product.compare_at_price | money }}</s>{% else %}{{ product.price | money }}{% endif %}</p>
+<p class="ev-price" data-price>{% if product.compare_at_price > product.price %}<span class="ev-now">{% render 'evay-money', price: product.price %}</span> <s>{% render 'evay-money', price: product.compare_at_price %}</s>{% else %}{% render 'evay-money', price: product.price %}{% endif %}</p>

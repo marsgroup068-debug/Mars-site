@@ -1,0 +1,9 @@
+{%- doc -%}
+  Size chart in centimetres. Edit the rows here.
+  @example
+  {% render 'evay-chart' %}
+{%- enddoc -%}
+<table class="ev-table"><thead><tr><th scope="col">{{ 'evay.size' | t }}</th><th scope="col">{{ 'evay.bust' | t }}</th><th scope="col">{{ 'evay.waist' | t }}</th><th scope="col">{{ 'evay.hip' | t }}</th></tr></thead><tbody>
+{%- assign rows = '36 84 66 92,38 88 70 96,40 92 74 100,42 96 78 104,44 100 82 108,46 104 86 112' | split: ',' -%}
+{%- for r in rows -%}{%- assign c = r | split: ' ' -%}<tr><th scope="row">{{ c[0] }}</th><td>{{ c[1] }}</td><td>{{ c[2] }}</td><td>{{ c[3] }}</td></tr>{%- endfor -%}
+</tbody></table>

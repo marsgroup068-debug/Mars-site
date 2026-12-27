@@ -1,11 +1,11 @@
 {% assign p = section.settings.product %}
 {% if p != blank %}
-<section class="ev ev-band"><div class="ev-spot">
-  <a class="ev-shot ev-frame" href="{{ p.url }}">{% if p.featured_media %}{{ p.featured_media | image_url: width: 900 | image_tag: loading: 'lazy' }}{% endif %}</a>
-  <div><p>{{ 'evay.featured' | t }}</p><h2>{{ p.title | escape }}</h2>
+<section class="ev ev-band"><div class="ev-spot" data-ev-product>
+  <a class="ev-shot ev-frame" href="{{ p.url }}">{% if p.featured_media %}{{ p.featured_media | image_url: width: 1400 | image_tag: loading: 'lazy', widths: '500,900,1400', sizes: '(max-width:700px) 92vw, 48vw', data-main: '' }}{% endif %}</a>
+  <div><p class="ev-soft">{{ 'evay.featured' | t }}</p><h2><a href="{{ p.url }}">{{ p.title | escape }}</a></h2>
     {% render 'evay-price', product: p %}
-    <div>{{ p.description }}</div>
-    <p style="margin-top:20px"><a class="ev-btn" href="{{ p.url }}">{{ 'evay.choose' | t }}</a></p>
+    <div class="ev-soft">{{ p.description }}</div>
+    {% render 'evay-buy', product: p %}
   </div>
 </div></section>
 {% endif %}

@@ -1,0 +1,14 @@
+{%- doc -%}
+  Colour, size and add to bag. Sits inside an element with data-ev-product.
+  @param {product} product - The product
+  @param {boolean} [now] - Shows the buy now button too
+  @example
+  {% render 'evay-buy', product: product, now: true %}
+{%- enddoc -%}
+<form data-buy>
+  <fieldset data-colors hidden><legend>{{ 'evay.color' | t }}: <span data-color-name></span></legend><div class="ev-sw" data-sw></div></fieldset>
+  <fieldset data-size-set hidden><legend>{{ 'evay.size' | t }} <a href="{{ pages['size-guide'].url }}">{{ 'evay.sizes' | t }}</a></legend><div class="ev-pick" data-sizes></div></fieldset>
+  <div class="ev-buy"><button class="ev-btn" type="submit">{{ 'evay.add' | t }}</button>{% if now %}<button class="ev-btn ev-line-btn" type="button" data-now>{{ 'evay.buy' | t }}</button>{% endif %}</div>
+  <p class="ev-msg" role="status" data-msg data-pick="{{ 'evay.pick_size' | t | escape }}" data-fail="{{ 'evay.failed' | t | escape }}" data-out="{{ 'evay.sold_out' | t | escape }}"></p>
+</form>
+<script type="application/json" data-ev-json>{% render 'evay-data', product: product %}</script>

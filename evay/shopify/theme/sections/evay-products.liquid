@@ -2,7 +2,7 @@
 {% if c.products.size > 0 or request.design_mode %}
 <section class="ev ev-band" id="evp-{{ section.id }}">
   <div class="ev-top"><h2>{% if section.settings.heading != blank %}{{ section.settings.heading | escape }}{% elsif c != blank %}{% render 'evay-name', collection: c %}{% endif %}</h2>
-    {% if section.settings.layout == 'rail' %}<div class="ev-arrows">
+    {% if section.settings.layout == 'rail' %}<div class="ev-arrows"><a href="{{ c.url }}">{{ 'evay.see_all' | t }}</a>
       <button type="button" data-ev-go="-1" aria-label="{{ 'evay.previous' | t }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 5L8 12L15 19"/></svg></button>
       <button type="button" data-ev-go="1" aria-label="{{ 'evay.next' | t }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 5L16 12L9 19"/></svg></button>
     </div>{% else %}<a href="{{ c.url }}">{{ 'evay.see_all' | t }}</a>{% endif %}

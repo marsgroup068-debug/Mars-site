@@ -4,6 +4,10 @@
     {% for link in section.settings.menu.links %}<li><a href="{{ link.url }}">{% if link.type == 'collection_link' %}{% render 'evay-name', collection: link.object %}{% elsif link.type == 'catalog_link' %}{{ 'evay.shop_all' | t }}{% else %}{{ link.title | escape }}{% endif %}</a></li>{% endfor %}
     {% if section.settings.facebook != blank %}<li><a href="{{ section.settings.facebook }}" rel="noopener">{{ 'evay.facebook' | t }}</a></li>{% endif %}
   </ul>
+  <ul role="list">
+    <li><a href="{{ pages['size-guide'].url }}">{{ 'evay.sizes' | t }}</a></li>
+    <li><a href="{{ pages['about'].url }}">{{ 'evay.about' | t }}</a></li>
+  </ul>
   <div><label for="ev-currency">{{ 'evay.currency' | t }}</label><select id="ev-currency" data-base="{{ shop.currency }}"><option value="">{{ shop.currency }}</option></select><small>{{ 'evay.currency_note' | t }}</small></div>
 </div>
 {% schema %}

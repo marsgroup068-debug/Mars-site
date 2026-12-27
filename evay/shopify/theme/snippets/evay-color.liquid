@@ -1,0 +1,50 @@
+{%- doc -%}
+  A colour's key, its code or its translated name.
+  @param {string} name - The colour as written on the product
+  @param {string} [part] - "hex", "label", or empty for the key
+  @example
+  {% render 'evay-color', name: 'Black', part: 'hex' %}
+{%- enddoc -%}
+{%- liquid
+  assign n = name | downcase
+  case n
+    when 'black', 'أسود'
+      assign k = 'black'
+      assign h = '#26262a'
+    when 'ivory', 'عاجي'
+      assign k = 'ivory'
+      assign h = '#efe7d9'
+    when 'burgundy', 'نبيتي'
+      assign k = 'burgundy'
+      assign h = '#7d1a33'
+    when 'camel', 'جملي'
+      assign k = 'camel'
+      assign h = '#c0935f'
+    when 'navy', 'كحلي'
+      assign k = 'navy'
+      assign h = '#26345a'
+    when 'grey', 'gray', 'رمادي'
+      assign k = 'grey'
+      assign h = '#8e9095'
+    when 'olive', 'زيتي'
+      assign k = 'olive'
+      assign h = '#666a48'
+    else
+      assign k = ''
+      assign h = ''
+  endcase
+  if part == 'hex'
+    echo h
+  elsif part == 'label'
+    if k == ''
+      echo name
+    else
+      assign key = 'evay.colors.' | append: k
+      echo key | t
+    endif
+  elsif k == ''
+    echo n
+  else
+    echo k
+  endif
+-%}

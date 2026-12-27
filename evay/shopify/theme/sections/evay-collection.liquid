@@ -1,0 +1,19 @@
+{% paginate collection.products by 48 %}
+<section class="ev ev-band" data-ev-collection>
+  <div class="ev-top"><h1>{% render 'evay-name', collection: collection %}</h1>
+    <nav class="ev-tabs">{% for l in section.settings.menu.links %}<a href="{{ l.url }}" {% if l.active %}aria-current="page"{% endif %}>{% if l.type == 'collection_link' %}{% render 'evay-name', collection: l.object %}{% elsif l.type == 'catalog_link' %}{{ 'evay.shop_all' | t }}{% else %}{{ l.title | escape }}{% endif %}</a>{% endfor %}</nav></div>
+  {% if collection.description != blank %}<div class="ev-lede">{{ collection.description }}</div>{% endif %}
+  <div class="ev-filter">
+    <div data-filters {% if paginate.pages > 1 %}hidden{% endif %}><div class="ev-sw" data-f-colors role="group" aria-label="{{ 'evay.color' | t | escape }}"></div><div class="ev-pick ev-small" data-f-sizes role="group" aria-label="{{ 'evay.size' | t | escape }}"></div><button type="button" class="ev-clear" data-clear hidden>{{ 'evay.clear' | t }}</button></div>
+    <p role="status"><b data-count>{{ collection.products_count }}</b> {{ 'evay.pieces' | t }}</p>
+    {% assign s = collection.sort_by | default: collection.default_sort_by %}
+    <select data-sort aria-label="{{ 'evay.sort' | t | escape }}">{% for o in collection.sort_options %}<option value="{{ o.value }}" {% if o.value == s %}selected{% endif %}>{{ o.name }}</option>{% endfor %}</select>
+  </div>
+  <ul role="list" class="ev-grid">{% for product in collection.products %}<li>{% render 'evay-card', product: product %}</li>{% endfor %}</ul>
+  <p class="ev-none" data-none {% if collection.products.size > 0 %}hidden{% endif %}>{{ 'evay.no_match' | t }}</p>
+  {% if paginate.pages > 1 %}<p class="ev-pages">{{ paginate | default_pagination }}</p>{% endif %}
+</section>
+{% endpaginate %}
+{% schema %}
+{"name":"EVAY collection","enabled_on":{"templates":["collection"]},"settings":[{"type":"link_list","id":"menu","label":"Sections menu","default":"main-menu"}]}
+{% endschema %}
