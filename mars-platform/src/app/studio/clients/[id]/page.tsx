@@ -6,6 +6,7 @@ import type { BrandLook } from "@/components/draw";
 import { LEVELS, levelOf } from "@/lib/levels";
 import { BriefFields } from "@/components/brief-fields";
 import { ScriptFields } from "@/components/script-view";
+import { LookFields } from "@/components/look-fields";
 import { ActionForm } from "@/components/forms";
 import { Empty, ItemBody, ItemHead, lookOf, StrategyView, Tag, Working } from "@/components/ui";
 import { one, rows } from "@/lib/db";
@@ -172,7 +173,7 @@ function Piece({ p, write, i, brand, job }: { p: Project; write: boolean; i: Ite
       {i.client_note && <p className="notice"><b>العميل طلب:</b> {i.client_note}</p>}
       {job && open && <Working jobs={[job]} kind="rewrite" label="بنعدّل القطعة" />}
       {!write && open && !busy && !isFilm(i.format) && <details><summary>عدّل التصميم</summary>
-        <ActionForm key={job?.id} action={act.saveDesign} submit="احفظ التصميم" className="stack"><Id p={p} id={i.id} /><DesignFields design={i.design} brand={brand} /></ActionForm></details>}
+        <ActionForm key={job?.id} action={act.saveDesign} submit="احفظ التصميم" className="stack"><Id p={p} id={i.id} /><DesignFields design={i.design} format={i.format} brand={brand} /></ActionForm></details>}
       {write && open && !busy && <>
         <div className="row"><ActionForm action={act.sendContent} submit="ابعتها للعميل"><Id p={p} id={i.id} /></ActionForm>
           <ActionForm action={act.removeItem} submit="امسحها" tone="danger" ask="تمسح القطعة دي؟ مش هترجع."><Id p={p} id={i.id} /></ActionForm></div>
@@ -188,7 +189,7 @@ function Piece({ p, write, i, brand, job }: { p: Project; write: boolean; i: Ite
             {isFilm(i.format) ? <fieldset><legend>السكريبت</legend><ScriptFields item={i} /></fieldset> : <label>الهوك<textarea name="hook" rows={2} defaultValue={i.hook} /></label>}
             <label>الكابشن<textarea name="caption" rows={5} defaultValue={i.caption} /></label>
             <label>الهاشتاجات<input name="hashtags" defaultValue={i.hashtags.join(" ")} /></label>
-            <DesignFields design={i.design} brand={brand} />
+            <DesignFields design={i.design} format={i.format} brand={brand} />
             <label>توجيه المونتاج<textarea name="design_brief" rows={3} defaultValue={i.design_brief} /></label>
             <label className="check"><input type="checkbox" name="needs_shoot" defaultChecked={i.needs_shoot} /> محتاج تصوير</label>
             <label>اللقطات، كل لقطة في سطر<textarea name="shot_list" rows={4} defaultValue={i.shot_list.join("\n")} /></label>
@@ -203,12 +204,11 @@ function Piece({ p, write, i, brand, job }: { p: Project; write: boolean; i: Ite
 }
 
 /** The words on the design. An empty slide at the end adds one, and clearing a slide removes it. */
-function DesignFields({ design: d, brand }: { design: Item["design"]; brand: BrandLook }) {
+function DesignFields({ design: d, format, brand }: { design: Item["design"]; format: string; brand: BrandLook }) {
   const slides = [...(d?.slides ?? []), { big: "", title: "", lines: [] }].slice(0, 12);
   return (
     <fieldset><legend>التصميم</legend>
-      <label>الخلفية<select name="style" defaultValue={d?.style ?? "color"}><option value="color">لون البراند</option><option value="light">فاتحة</option><option value="dark">غامقة</option></select></label>
-      <label>الصورة<select name="photo" defaultValue={d?.photo ?? ""}><option value="">من غير صورة</option>{brand.photos.map((x) => <option key={x.id} value={x.id}>{x.note || "صورة من غير وصف"}</option>)}</select></label>
+      <LookFields design={d ?? { style: "color", photo: null, slides: [], cta: "" }} format={format} brand={brand} />
       {slides.map((s, i) => <fieldset key={i}><legend>{i === slides.length - 1 && i > 0 ? "شريحة زيادة (اختياري)" : `شريحة ${i + 1}`}</legend>
         <label>رقم أو كلمة كبيرة<input name={`slide.${i}.big`} defaultValue={s.big} maxLength={30} /></label>
         <label>العنوان<input name={`slide.${i}.title`} defaultValue={s.title} maxLength={200} /></label>

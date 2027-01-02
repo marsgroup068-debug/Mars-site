@@ -1,5 +1,6 @@
 import { showDay, addDays } from "../dates";
 import { occasions } from "../plan";
+import { GENERAL } from "../templates";
 import { BRIEF_FIELDS, STAGES, type ContentDraft } from "../schemas";
 import type { Provider } from "./index";
 
@@ -130,7 +131,7 @@ export const demo: Provider = {
         design_brief: reel ? "قطع سريع، ترجمة على الشاشة، موسيقى هادية." : "",
         needs_shoot: filmed, shot_list: reel ? ["لقطة واسعة للمكان", "لقطة قريبة للتفاصيل", "حد من الفريق بيتكلم للكاميرا"] : [],
         design: {
-          style: styles[i % 3]!, photo: photos.length && i % 2 === 0 ? photos[i % photos.length]! : null, cta: reel ? "" : "ابعتلنا رسالة",
+          template: GENERAL[i % GENERAL.length]!, style: styles[i % 3]!, photo: photos.length && i % 2 === 0 ? photos[i % photos.length]! : null, cta: reel ? "" : "ابعتلنا رسالة",
           slides: carousel ? [{ big: "", title: "3 حاجات اسأل عنها قبل ما تشتري", lines: [] }, { big: "1", title: "السعر شامل إيه؟", lines: ["اسأل عن التوصيل والضمان"] },
             { big: "2", title: "لو ما عجبنيش؟", lines: ["اتأكد من سياسة الاستبدال"] }, { big: "3", title: "مين هيرد عليا بعد البيع؟", lines: ["رقم واضح", "ورد في نفس اليوم"] }]
             : reel ? [{ big: "", title: "أول سؤال بنسمعه كل يوم", lines: [] }]
@@ -141,7 +142,7 @@ export const demo: Provider = {
   },
 
   async rewrite(_prompt, item, instructions) {
-    const design = item.design ?? { style: "color" as const, photo: null, slides: [{ big: "", title: item.title, lines: [] }], cta: "" };
+    const design = { template: "classic" as const, ...(item.design ?? { style: "color" as const, photo: null, slides: [{ big: "", title: item.title, lines: [] }], cta: "" }) };
     const reel = item.reel && { ...item.reel, why: `${item.reel.why} (تعديل تجريبي)` };
     return { value: { ...item, design, reel, caption: `${item.caption}\n\n(تعديل تجريبي: ${instructions})` } };
   },

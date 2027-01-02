@@ -1,4 +1,6 @@
 import type { Design } from "@/lib/schemas";
+import { cover, font, INK, M, textOn, visible, wrap } from "./kit";
+import { LOOKS } from "./looks";
 
 /* Draws a design from its words and the client's brand. The preview and the downloaded file come from the same code.
    Canvas is used because the browser shapes Arabic and mixed numbers correctly on it. */
@@ -8,60 +10,37 @@ export const src = (id: string) => `/api/media/${id}`;
 export const DEFAULT_COLORS = ["#1f3a5f", "#e8a33d"];
 export const sizeOf = (format: string): [number, number] => format === "ريل" || format === "ستوري" ? [1080, 1920] : [1080, 1350];
 
-const FONT = '"Cairo Variable", "IBM Plex Sans Arabic", Tahoma, sans-serif', INK = "#141416", M = 84;
-const font = (weight: number, size: number) => `${weight} ${size}px ${FONT}`;
-
-function luminance(hex: string): number {
-  const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
-  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
-}
-const contrast = (a: string, b: string) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x! + 0.05) / (y! + 0.05); };
-const textOn = (bg: string) => contrast(bg, "#ffffff") >= contrast(bg, INK) ? "#ffffff" : INK;
-/** The first brand color that can be seen on this background, or the plain text color. */
-const visible = (bg: string, ...colors: string[]) => colors.find((c) => contrast(bg, c) >= 3) ?? textOn(bg);
-
 const images = new Map<string, Promise<HTMLImageElement | null>>();
 function load(url: string): Promise<HTMLImageElement | null> {
   if (!images.has(url)) images.set(url, new Promise((done) => { const i = new Image(); i.onload = () => done(i); i.onerror = () => { images.delete(url); done(null); }; i.src = url; }));
   return images.get(url)!;
 }
-function wrap(c: CanvasRenderingContext2D, text: string, width: number): string[] {
-  const out: string[] = [];
-  for (const word of text.split(/\s+/).filter(Boolean)) {
-    const last = out.at(-1);
-    if (last !== undefined && c.measureText(`${last} ${word}`).width <= width) out[out.length - 1] = `${last} ${word}`;
-    else out.push(word);
-  }
-  return out;
-}
-function cover(c: CanvasRenderingContext2D, img: HTMLImageElement, w: number, h: number) {
-  const k = Math.max(w / img.width, h / img.height);
-  c.save(); c.beginPath(); c.rect(0, 0, w, h); c.clip();
-  c.drawImage(img, (w - img.width * k) / 2, (h - img.height * k) / 2, img.width * k, img.height * k); c.restore();
-}
-
 export async function draw(canvas: HTMLCanvasElement, design: Design, format: string, brand: BrandLook, index: number, scale: number) {
   const [W, H] = sizeOf(format), slide = design.slides[index], total = design.slides.length;
   if (!slide) return;
   const [main, second] = brand.colors.length === 2 ? brand.colors as [string, string] : DEFAULT_COLORS as [string, string];
+  // A design with a photo shows it on its first slide
   const photoId = index === 0 && brand.photos.some((p) => p.id === design.photo) ? design.photo : null;
   const words = [slide.title, slide.big, ...slide.lines, design.cta, brand.name].join(" ");
   const [photo, logo] = await Promise.all([photoId ? load(src(photoId)) : null, brand.logo ? load(src(brand.logo)) : null,
-    document.fonts.load(font(800, 60), words).catch(() => {}), document.fonts.load(font(500, 40), words).catch(() => {})]);
+    document.fonts.load(font(800, 60), words).catch(() => {}), document.fonts.load(font(500, 40), words).catch(() => {}), ...(design.template && design.template !== "classic" ? [font(800, 60, "loud"), font(700, 60, "elegant")].map((f) => document.fonts.load(f, words).catch(() => {})) : [])]);
 
   canvas.width = Math.round(W * scale); canvas.height = Math.round(H * scale);
   const c = canvas.getContext("2d")!;
   c.scale(scale, scale); c.direction = "rtl"; c.textAlign = "right"; c.textBaseline = "alphabetic";
   const tall = H > 1500, top = tall ? 300 : 72, bottom = tall ? H - 330 : H - 72; // reels are cropped in the grid and covered by buttons
 
+  if (design.template && design.template !== "classic")
+    return LOOKS[design.template]({ c, W, H, tall, top, bottom, design, slide, index, total, main, second, name: brand.name, photo, logo, cta: index === total - 1 ? design.cta.trim() : "" });
+
   // Background
   const bg = design.style === "color" ? main : design.style === "dark" ? INK : "#f6f4ef";
   const split = photo && design.style === "light";
   const cut = tall ? H * 0.52 : H * 0.5;
   c.fillStyle = bg; c.fillRect(0, 0, W, H);
-  if (photo && split) cover(c, photo, W, cut);
+  if (photo && split) cover(c, photo, { x: 0, y: 0, w: W, h: cut });
   else if (photo) {
-    cover(c, photo, W, H);
+    cover(c, photo, { x: 0, y: 0, w: W, h: H });
     const shade = c.createLinearGradient(0, H * 0.2, 0, H * 0.8);
     shade.addColorStop(0, "rgba(10,10,12,.12)"); shade.addColorStop(1, "rgba(10,10,12,.88)");
     c.fillStyle = shade; c.fillRect(0, 0, W, H);

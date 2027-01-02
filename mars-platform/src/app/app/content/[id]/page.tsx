@@ -3,12 +3,13 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Answer } from "@/components/answer";
 import { ActionForm } from "@/components/forms";
+import { LookFields } from "@/components/look-fields";
 import { ItemBody, lookOf, Tag, Working } from "@/components/ui";
 import { showDate } from "@/lib/dates";
 import { isFilm } from "@/lib/schemas";
 import { requireClient } from "@/lib/session";
 import { getItems, getMedia, latestJobs } from "@/lib/workflow";
-import { answerContent, setPhoto } from "../../actions";
+import { answerContent, setLook } from "../../actions";
 
 export const metadata: Metadata = { title: "مراجعة بوست" };
 export default async function Page({ params }: PageProps<"/app/content/[id]">) {
@@ -25,10 +26,9 @@ export default async function Page({ params }: PageProps<"/app/content/[id]">) {
       <p className="sub">{showDate(item.scheduled_on)}، {item.format} على <bdi>{item.platform}</bdi></p>
       {item.status === "changes_requested" && <><p className="notice"><b>ملاحظتك:</b> {item.client_note}</p><Working jobs={jobs.filter((j) => j.lock_key === `rewrite:${id}`)} kind="rewrite" label="بنعدّل البوست" /></>}
       <ItemBody item={item} brand={brand} />
-      {item.status === "client_review" && item.design && (brand.photos.length > 0
-        ? <ActionForm action={setPhoto} submit="غيّر الصورة" tone="quiet" className="row pick"><input type="hidden" name="id" value={id} />
-          <label>صورة التصميم<select name="photo" defaultValue={item.design.photo ?? ""}><option value="">من غير صورة</option>{brand.photos.map((x) => <option key={x.id} value={x.id}>{x.note || "صورة من غير وصف"}</option>)}</select></label></ActionForm>
-        : <p className="hint">عايز صورة حقيقية في التصميم؟ <Link href="/app/brand">ارفع صورك</Link> وارجع اختارها من هنا.</p>)}
+      {item.status === "client_review" && item.design && <details className="restyle"><summary>غيّر شكل التصميم</summary>
+        <ActionForm action={setLook} submit="احفظ الشكل" tone="quiet" className="stack"><input type="hidden" name="id" value={id} /><LookFields key={JSON.stringify(item.design)} design={item.design} format={item.format} brand={brand} /></ActionForm>
+        {!brand.photos.length && <p className="hint">عايز صورة حقيقية في التصميم؟ <Link href="/app/brand">ارفع صورك</Link> وارجع اختارها من هنا.</p>}</details>}
       <div className="decide">
         {item.status === "client_review" && <Answer key={id} action={answerContent} id={id} yes="اعتمد" no="محتاج تعديل" ask="إيه اللي تحب يتغير؟" />}
         {next && <Link className={`btn ${item.status === "client_review" ? "quiet" : "primary"}`} href={`/app/content/${next.id}`}>اللي بعده</Link>}

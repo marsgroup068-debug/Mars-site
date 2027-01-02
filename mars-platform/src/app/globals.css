@@ -210,3 +210,9 @@ details.shoot { background: #fff; border: 0; border-radius: 10px; margin-top: 16
 .mic.on { background: var(--red); border-color: var(--red); color: #fff; animation: listening 1.6s infinite; } .mic.on svg { fill: currentColor; } @keyframes listening { 0% { box-shadow: 0 0 0 0 rgb(207 31 60 / .45); } 100% { box-shadow: 0 0 0 14px rgb(207 31 60 / 0); } } @media (prefers-reduced-motion: reduce) { .mic.on { animation: none; box-shadow: 0 0 0 4px rgb(207 31 60 / .3); } }
 /* On a phone the box and the microphone stay in view under the conversation. */
 @media (max-width: 700px) { .chat .lines { height: 32dvh; } }
+
+/* Picking a design's look */
+.restyle { margin-block: 18px; } .restyle > summary { font-weight: 700; cursor: pointer; padding-block: 10px; }
+.looks { display: grid; gap: 16px; } .shelf { border: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 14px; } .shelf legend { margin-bottom: 8px; }
+.shelf label { position: relative; display: grid; gap: 2px; font-weight: 400; text-align: center; cursor: pointer; } .shelf input { position: absolute; opacity: 0; width: 1px; height: 1px; } .shelf canvas { border: 1px solid var(--line); }
+.shelf input:checked ~ canvas { outline: 3px solid var(--red); outline-offset: 2px; } .shelf input:checked ~ span { font-weight: 700; } .shelf input:focus-visible ~ canvas { outline: 3px solid var(--ink); outline-offset: 2px; }

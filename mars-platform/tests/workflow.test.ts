@@ -1,4 +1,5 @@
 // Runs against an empty, migrated database given in TEST_DATABASE_URL. Never point it at real data.
+
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, beforeEach, test } from "node:test";
@@ -14,6 +15,8 @@ const math = await import("../src/lib/plan");
 const site = await import("../src/lib/site");
 const team = await import("../src/lib/team");
 const { slots } = await import("../src/lib/levels");
+const { pickTemplate } = await import("../src/lib/templates");
+import type { TemplateKey } from "../src/lib/templates";
 
 const rejects = (p: Promise<unknown>, text: RegExp) => assert.rejects(p, (e: Error) => e instanceof flow.RuleError && text.test(e.message));
 const soon = () => new Date(Date.now() + 86_400_000);
@@ -332,11 +335,13 @@ test("brand pictures: real images only, one logo, and no reach into another clie
   const { id: mine, items } = await withContent();
   await flow.addMedia(mine, "photo", png, "المنتج");
   const [photo] = await flow.getMedia(mine);
-  await rejects(flow.setPhoto(items[0]!.id, mine, media.find((m) => m.kind === "photo")!.id), /اتمسحت/); // another client's photo
-  await flow.setPhoto(items[0]!.id, mine, photo!.id);
+  await rejects(flow.setLook(items[0]!.id, mine, { template: "poster", style: "dark", photo: media.find((m) => m.kind === "photo")!.id }), /اتمسحت/); // another client's photo
+  await flow.setLook(items[0]!.id, mine, { template: "poster", style: "dark", photo: photo!.id });
   assert.equal((await flow.getItems(mine))[0]!.design!.photo, photo!.id);
-  await flow.setPhoto(items[0]!.id, mine, null);
+  await flow.setLook(items[0]!.id, mine, { template: "poster", style: "dark", photo: null });
   assert.equal((await flow.getItems(mine))[0]!.design!.photo, null);
+  assert.equal((await flow.getItems(mine))[0]!.design!.template, "poster");
+  await rejects(flow.setLook(items[0]!.id, mine, { template: "nope", style: "dark", photo: null }), /مش موجود/);
   await rejects(flow.saveColors(id, ["red", "#000000"]), /اللون/);
   await flow.saveColors(id, ["#0b5d3b", "#f2c14e"]);
 });
@@ -471,4 +476,14 @@ test("a designer changes the design only, and only while the piece is open", asy
   await rejects(flow.saveDesign(i.id, id, { ...design, style: "x" as "color" }), /مش مظبوطة/);
   await flow.sendItems(id, i.id);
   await rejects(flow.saveDesign(i.id, id, design), /مش هتتعدل/);
+});
+
+test("a look is only used when the words fill it, and looks don't repeat", () => {
+  const of = (big: string, lines: string[]) => ({ slides: [{ big, title: "ليه الناس بترجع لنا", lines }] });
+  assert.equal(pickTemplate("number", of("15", []), []), "number");
+  assert.notEqual(pickTemplate("number", of("", []), []), "number");
+  assert.notEqual(pickTemplate("poster", of("", []), ["poster"]), "poster");
+  assert.notEqual(pickTemplate(undefined, of("15", []), ["classic", "magazine", "poster", "arch", "frame", "number", "split", "blocks", "gradient"]), "ticket");
+  const used: TemplateKey[] = []; for (let i = 0; i < 8; i++) used.push(pickTemplate("magazine", of("", ["سطر", "سطر"]), used));
+  for (let i = 2; i < 8; i++) assert.equal(new Set(used.slice(i - 2, i + 1)).size, 3);
 });

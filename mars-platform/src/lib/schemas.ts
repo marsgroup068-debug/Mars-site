@@ -1,3 +1,4 @@
+import { TEMPLATE_KEYS } from "./templates";
 import { z } from "zod";
 
 /** Everything the plan is built on. "ask" is how the question sounds to the client. */
@@ -154,6 +155,8 @@ export const isPlan = (s: Strategy): s is Plan => "decision" in s;
 
 /** The words and choices of a design. The site draws the picture, so every line has to fit on it. */
 export const Design = z.object({
+  // Designs written before the library have none, and are drawn in the classic look
+  template: z.enum(TEMPLATE_KEYS).optional(),
   style: z.enum(["color", "light", "dark"]).describe("color خلفية بلون البراند، light خلفية فاتحة، dark خلفية غامقة"),
   photo: text.nullable().describe("كود صورة من client_photos زي p1، أو null لو مفيش صورة مناسبة"),
   slides: z.array(z.object({
@@ -203,7 +206,7 @@ export const ContentFields = z.object({
 });
 export type ContentFields = z.infer<typeof ContentFields>;
 /** What the writer returns: a piece always comes with its design, or the cover for a reel. */
-export const ContentDraft = ContentFields.extend({ design: Design });
+export const ContentDraft = ContentFields.extend({ design: Design.extend({ template: z.enum(TEMPLATE_KEYS).describe("القالب الأنسب للكلام ده من قايمة القوالب") }) });
 export type ContentDraft = z.infer<typeof ContentDraft>;
 export const ContentBatch = z.object({ items: z.array(ContentDraft) });
 export type ContentBatch = z.infer<typeof ContentBatch>;

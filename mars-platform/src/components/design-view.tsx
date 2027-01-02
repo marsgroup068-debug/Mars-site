@@ -1,5 +1,7 @@
 "use client";
 import "@fontsource-variable/cairo/wght.css";
+import "@fontsource-variable/alexandria/wght.css";
+import "@fontsource-variable/el-messiri/wght.css";
 import { useEffect, useRef, useState } from "react";
 import type { Design } from "@/lib/schemas";
 import { draw, sizeOf, type BrandLook } from "./draw";

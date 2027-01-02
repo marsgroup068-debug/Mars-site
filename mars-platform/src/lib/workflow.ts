@@ -1,10 +1,11 @@
+import { pickTemplate, type TemplateKey } from "./templates";
 import { ai, AIError, isDemo, type Result, type Usage } from "./ai";
 import { analysisPrompt, contentPrompt, directionPrompt, executionPrompt, interviewSystem, researchPrompt, rewritePrompt, supportSystem, trendsPrompt, type PlanInput } from "./ai/prompts";
 import { one, rows, run, transaction } from "./db";
 import { addDays, showDateTime, today } from "./dates";
 import { levelOf, slots } from "./levels";
 import { essentials, firstDay, fixMix, settle } from "./plan";
-import { Analysis, BRIEF_FIELDS, ContentFields, Direction, Execution, isFilm, isPlan, Plan, Reel, ShortPlan, type Brief, type ContentDraft, type Strategy } from "./schemas";
+import { Analysis, BRIEF_FIELDS, ContentFields, Design, Direction, Execution, isFilm, isPlan, Plan, Reel, ShortPlan, type Brief, type ContentDraft, type Strategy } from "./schemas";
 import type { Booking, Item, Job, Media, Message, Package, Payment, Project, Resource, ScriptVersion, Settings, Shoot, ShootPack, StrategyRow } from "./types";
 
 /** A rule the person ran into. The message is shown to them. */
@@ -345,6 +346,7 @@ async function writeContent(job: Job) {
   const planned = strategy.shoots.filter((s) => s.month === month).reduce((n, s) => n + s.sessions, 0);
   const sessions = Math.min(p.shoots_per_month, strategy.shoots.length ? planned : p.shoots_per_month);
   // A full month is too long for one reply, so it is written a few pieces at a time.
+  const looks: TemplateKey[] = [];
   const wanted = slots(p.posts_per_month, p.reels_per_month), written: (ContentDraft & { day: number })[] = [];
   while (written.length < wanted.length) {
     const from = written.length, batch = wanted.slice(from, from + BATCH);
@@ -357,7 +359,8 @@ async function writeContent(job: Job) {
       const { day, reel } = batch[k]!;
       // The package fixes what each place in the month is, whatever the writer called it.
       const format = reel ? "ريل" : item.format === "كاروسيل" ? "كاروسيل" : "تصميم", needs_shoot = reel && sessions > 0 && item.needs_shoot;
-      written.push({ ...item, day, format, needs_shoot, shot_list: reel ? item.shot_list : [], design: withIds(item.design, photos), reel: reel ? item.reel : null });
+      const template = pickTemplate(item.design.template, item.design, looks); looks.push(template);
+      written.push({ ...item, day, format, needs_shoot, shot_list: reel ? item.shot_list : [], design: { ...withIds(item.design, photos), template }, reel: reel ? item.reel : null });
     });
   }
   // The plan's own dates hold unless the client took too long to approve it.
@@ -459,7 +462,7 @@ async function rewriteItem(job: Job) {
   const film = isFilm(item.format), writer = await ai(), trends = film ? await trendsFor(p, writer) : "";
   const { value, usage } = await writer.rewrite(rewritePrompt(p, playbook, strategy.data, fields, photos, trends, instructions!), fields, instructions!);
   Object.assign(value, { format: item.format, reel: film ? value.reel ?? fields.reel : null });
-  value.design = withIds(value.design, photos);
+  value.design = { ...withIds(value.design, photos), template: pickTemplate(value.design.template, value.design, []) };
   await recordUsage(p.id, "rewrite", usage);
   if (!await updateItem(item.id, p.id, value, job.params.auto ? ", status = 'client_review'" : "")) throw new RuleError("القطعة اتبعتت للعميل، فالتعديل ما اتحفظش.");
 }
@@ -520,10 +523,12 @@ export async function addMedia(projectId: string, kind: string, data: Buffer, no
     await run("insert into media (project_id, kind, mime, data, note) values ($1, $2, $3, $4, $5)", [projectId, kind, mime, data, note.trim().slice(0, 300)], tx);
   });
 }
-/** Puts one of the client's photos on a design, or takes it off, until the piece is approved. */
-export async function setPhoto(id: string, projectId: string, photo: string | null) {
-  if (!await run(`update content_items set design = jsonb_set(design, '{photo}', coalesce(to_jsonb($3::text), 'null'::jsonb), true) where id = $1 and project_id = $2 and design is not null
-    and status in ('draft', 'changes_requested', 'client_review') and ($3::text is null or exists (select 1 from media where id::text = $3 and project_id = $2 and kind = 'photo'))`, [id, projectId, photo]))
+/** Changes how a design looks, not its words, until the piece is approved. */
+export async function setLook(id: string, projectId: string, look: { template: string; style: string; photo: string | null }) {
+  const { template, style } = Design.shape, { photo } = look;
+  if (!template.unwrap().safeParse(look.template).success || !style.safeParse(look.style).success) throw new RuleError("الشكل ده مش موجود.");
+  if (!await run(`update content_items set design = design || jsonb_build_object('template', $4::text, 'style', $5::text, 'photo', $3::text) where id = $1 and project_id = $2 and design is not null
+    and status in ('draft', 'changes_requested', 'client_review') and ($3::text is null or exists (select 1 from media where id::text = $3 and project_id = $2 and kind = 'photo'))`, [id, projectId, photo, look.template, look.style]))
     throw new RuleError("التصميم ده اتعتمد أو الصورة اتمسحت. حدّث الصفحة.");
 }
 export const removeMedia = (id: string, projectId: string) => run("delete from media where id = $1 and project_id = $2", [id, projectId]);

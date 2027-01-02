@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ActionForm } from "@/components/forms";
+import { LookShelf } from "@/components/look-fields";
 import { rows } from "@/lib/db";
 import { requireArea } from "@/lib/session";
 import type { Resource } from "@/lib/types";
@@ -15,15 +16,17 @@ export default async function Page() {
   return (
     <>
       <h1>القوالب والموارد</h1>
+      <section><h2>قوالب المنصة</h2><p className="sub">الذكاء الاصطناعي بيختار منها القالب المناسب لكل بوست، ويرسمه بألوان العميل ولوجوه. الألوان هنا للتوضيح بس.</p><LookShelf brand={{ name: "اسم العميل", colors: ["#7a1f3d", "#e9b44c"], photos: [] }} /></section>
+      <h2>قوالب وموارد الفريق</h2>
       <p className="sub">الذكاء الاصطناعي بيقرا الاسم والوصف وبيكتب توجيه التنفيذ على أساسهم. مش بيفتح الملف نفسه، فخلي الوصف واضح.</p>
       <div className="two">
         <section>{([["design", "قوالب التصميم"], ["editing", "موارد المونتاج"]] as const).map(([kind, label]) => {
           const some = list.filter((r) => r.kind === kind);
-          return <div key={kind}><h2>{label}</h2>{some.length ? <ul className="channels">{some.map((r) => (
+          return <div key={kind}><h3>{label}</h3>{some.length ? <ul className="channels">{some.map((r) => (
             <li key={r.id}><span><a href={r.url} target="_blank" rel="noopener noreferrer"><b>{r.title}</b></a><small>{r.client ? `لـ ${r.client}` : "لكل العملاء"}{r.notes && `، ${r.notes}`}</small></span>
               <ActionForm action={removeResource} submit="امسح" tone="danger" ask="تمسح المورد ده من المكتبة؟"><input type="hidden" name="id" value={r.id} /></ActionForm></li>))}</ul> : <p className="sub">لسه مفيش.</p>}</div>;
         })}</section>
-        <section><h2>ضيف مورد</h2>
+        <section><h3>ضيف مورد</h3>
           <ActionForm action={addResource} submit="ضيف" className="stack">
             <label>النوع<select name="kind"><option value="design">قالب تصميم</option><option value="editing">مورد مونتاج</option></select></label>
             <label>الاسم<input name="title" required maxLength={200} /></label>

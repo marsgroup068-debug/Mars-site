@@ -82,9 +82,9 @@ export async function saveColors(_: ActionState, form: FormData) {
   const { project } = await requireClient();
   return perform(() => flow.saveColors(project.id, [field(form, "main"), field(form, "second")]));
 }
-export async function setPhoto(_: ActionState, form: FormData) {
+export async function setLook(_: ActionState, form: FormData) {
   const { project } = await requireClient();
-  return perform(() => flow.setPhoto(uuid(form), project.id, field(form, "photo") ? uuid(form, "photo") : null), "التصميم اتغير.");
+  return perform(() => flow.setLook(uuid(form), project.id, { template: field(form, "template"), style: field(form, "style"), photo: field(form, "photo") ? uuid(form, "photo") : null }), "التصميم اتغير.");
 }
 export async function saveScript(_: ActionState, form: FormData) {
   const { project } = await requireClient();

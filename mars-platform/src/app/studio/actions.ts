@@ -71,7 +71,7 @@ export async function generateContent(_: ActionState, form: FormData) {
 function designFrom(form: FormData): ContentFields["design"] {
   const slides = Array.from({ length: 12 }, (_, i) => ({ big: field(form, `slide.${i}.big`, 30), title: field(form, `slide.${i}.title`, 200), lines: lines(form, `slide.${i}.lines`).slice(0, 6) }))
     .filter((s) => s.big || s.title || s.lines.length);
-  return slides.length ? { style: field(form, "style") as "color", photo: field(form, "photo") || null, cta: field(form, "cta", 60), slides } : null;
+  return slides.length ? { template: (field(form, "template") || undefined) as "classic" | undefined, style: field(form, "style") as "color", photo: field(form, "photo") || null, cta: field(form, "cta", 60), slides } : null;
 }
 export async function saveItem(_: ActionState, form: FormData) {
   await requireArea("pieceEdit");

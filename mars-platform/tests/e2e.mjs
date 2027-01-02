@@ -182,7 +182,7 @@ try {
   await client.goto(`${base}/app/content`);
   await client.locator(".wall li").nth(7).waitFor(); await shot(client, "07-posts"); await phone(client, "/app/content", "07-posts-phone"); await client.goto(`${base}/app/content`);
   await client.getByRole("link", { name: "ابدأ المراجعة" }).click();
-  await client.getByLabel("صورة التصميم").selectOption({ label: "المكان من جوه" }); await press(client, "غيّر الصورة");
+  await client.getByText("غيّر شكل التصميم").click(); await client.getByLabel("مجلة").check({ force: true }); await client.getByLabel("صورة التصميم").selectOption({ label: "المكان من جوه" }); await client.waitForTimeout(600); await shot(client, "07-looks"); await press(client, "احفظ الشكل");
   await client.getByText("التصميم اتغير.").waitFor();
   const [file] = await Promise.all([client.waitForEvent("download"), client.getByRole("button", { name: /^نزّل/ }).click()]);
   if (process.env.LANG?.includes("UTF-8")) assert.match(file.suggestedFilename(), /\.png$/);
@@ -254,7 +254,7 @@ try {
   await press(admin, "وصّل المفتاح");
   await admin.getByText("مفتاح الذكاء الاصطناعي مش صحيح.").waitFor();
   await phone(admin, "/studio/settings");
-  await admin.goto(`${base}/studio/library`);
+  await admin.goto(`${base}/studio/library`); await admin.locator(".wall li").nth(12).waitFor(); await admin.waitForTimeout(800); await shot(admin, "library"); await phone(admin, "/studio/library"); await admin.goto(`${base}/studio/library`);
   await admin.getByLabel("الاسم").fill("قالب أسئلة"); await admin.getByLabel(/^اللينك/).fill("canva.com/x");
   await press(admin, "ضيف");
   await admin.getByRole("link", { name: "قالب أسئلة" }).first().waitFor();
