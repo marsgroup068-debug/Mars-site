@@ -435,6 +435,10 @@ export async function saveItem(id: string, projectId: string, fields: ContentFie
   if (!await updateItem(id, projectId, fields)) throw new RuleError("القطعة دي عند العميل أو معتمدة، فمش هتتعدل دلوقتي.");
   await run("update content_items set scheduled_on = $3 where id = $1 and project_id = $2", [id, projectId, scheduledOn]);
 }
+export async function saveDesign(id: string, projectId: string, design: ContentFields["design"]) {
+  if (!ContentFields.shape.design.safeParse(design).success) throw new RuleError("فيه خانة مش مظبوطة.");
+  if (!await run(`update content_items set design = $3 where id = $1 and project_id = $2 and ${EDITABLE}`, [id, projectId, design])) throw new RuleError("القطعة دي عند العميل أو معتمدة، فمش هتتعدل دلوقتي.");
+}
 export async function startRewrite(id: string, projectId: string, instructions: string, auto = false): Promise<string> {
   if (!instructions.trim()) throw new RuleError("اكتب التعديل المطلوب.");
   mustBeActive(await mustProject(projectId));

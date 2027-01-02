@@ -244,6 +244,43 @@ try {
   await press(admin, "ضيف");
   await admin.getByRole("link", { name: "قالب أسئلة" }).first().waitFor();
 
+  // The team: each person signs in to their own work, and everything else is closed even to a copied request
+  await admin.goto(`${base}/studio`); const dossier = await admin.locator(".clients a", { hasText: "عميل تجربة" }).first().getAttribute("href");
+  await admin.goto(`${base}/studio/team`); let order;
+  admin.on("request", (r) => { if (r.headers()["next-action"] && r.url().endsWith("/studio/team")) order ??= r; });
+  const staff = {};
+  for (const [job, label] of [["designer", "مصمم"], ["writer", "كاتب محتوى"], ["sales", "مبيعات"]]) {
+    const email = `${job}-${stamp}@test.example`, form = admin.locator("form", { has: admin.getByRole("button", { name: "ضيفه للفريق" }) });
+    await admin.reload(); await form.getByLabel("الاسم").fill(`${label} تجربة`); await form.getByLabel("الإيميل").fill(email); await form.locator(`input[value=${job}]`).check();
+    await press(form, "ضيفه للفريق"); const said = await form.getByText(/كلمة المرور المؤقتة: /).textContent();
+    if (job === "designer") await shot(admin, "team");
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2, locale: "ar-EG" })).newPage();
+    page.setDefaultTimeout(15_000); page.on("pageerror", (e) => problems.push(`${job}: ${e}`)); page.on("dialog", (d) => d.accept());
+    await page.goto(`${base}/login`); await page.getByLabel("الإيميل").fill(email); await page.getByLabel("كلمة المرور").fill(said.match(/المؤقتة: (\w+)/)[1]); await press(page, "دخول");
+    await page.waitForURL("**/studio"); staff[job] = page;
+  }
+  const opens = { designer: ["/studio/library"], writer: [], sales: ["/studio/site"] };
+  const tabs = { designer: ["المحتوى", "الهوية والصور"], writer: ["الملف والاشتراك", "الخطة", "المحتوى"], sales: ["الملف والاشتراك", "التصوير"] };
+  for (const [job, page] of Object.entries(staff)) {
+    for (const path of ["/studio/team", "/studio/settings", "/studio/packages", "/studio/library", "/studio/site"]) assert.equal((await page.goto(base + path)).status(), opens[job].includes(path) ? 200 : 404, `${job} ${path}`);
+    await page.goto(base + dossier); assert.deepEqual(await page.locator("nav.tabs a").allTextContents(), tabs[job]);
+    // Asking for a closed tab by its address gives an open one
+    for (const tab of ["overview", "plan", "content", "brand", "shoots"]) { await page.goto(`${base}${dossier}?tab=${tab}`); assert.ok(tabs[job].includes(await page.locator("nav.tabs a[aria-current=page]").textContent())); assert.equal(await page.getByRole("button", { name: /احفظ الاشتراك|كلمة مرور مؤقتة|الفلوس وصلت/ }).count(), 0); await shot(page, `team-${job}-${tab}`); await phone(page, `${dossier}?tab=${tab}`); }
+    await page.goto(`${base}/studio`); await shot(page, `team-${job}`); await phone(page, "/studio/account");
+    const { cookie, "content-length": _, ...headers } = await order.allHeaders(); for (const k of Object.keys(headers)) if (k.startsWith(":")) delete headers[k];
+    const body = order.postData().replace(`designer-${stamp}@`, `sneak-${job}-${stamp}@`);
+    await page.context().request.post(`${base}/studio/team`, { headers, data: body });
+  }
+  await admin.goto(`${base}/studio/team`); assert.equal(await admin.getByText(/sneak-/).count(), 0, "a copied owner request does nothing for staff"); await phone(admin, "/studio/team", "team-phone");
+  // The same copied request does work for the owner, so the check above means something
+  { const { cookie, "content-length": _, ...headers } = await order.allHeaders(); for (const k of Object.keys(headers)) if (k.startsWith(":")) delete headers[k];
+    await admin.context().request.post(`${base}/studio/team`, { headers, data: order.postData().replace(`designer-${stamp}@`, `control-${stamp}@`) }); await admin.reload(); await admin.getByText(`control-${stamp}@test.example`).first().waitFor(); }
+  const row = (job) => admin.locator("details", { hasText: `${job}-${stamp}@` });
+  await row("sales").locator("summary").click(); await row("sales").locator("input[value=designer]").check(); await press(row("sales"), "احفظ الصلاحيات"); await row("sales").locator("summary", { hasText: "مصمم ومبيعات" }).or(row("sales").locator("summary", { hasText: "مبيعات ومصمم" })).waitFor();
+  assert.equal((await staff.sales.goto(`${base}/studio/library`)).status(), 200, "a new job works at once");
+  await row("designer").locator("summary").click(); await press(row("designer"), "شيله من الفريق"); await row("designer").waitFor({ state: "detached" });
+  await staff.designer.goto(`${base}/studio`); assert.match(staff.designer.url(), /\/login$/, "a removed person is out");
+
   // A locked-out client gets a temporary password that works, and the old session stops.
   await admin.goto(`${base}/studio`); await admin.locator(".clients a").first().click();
   await press(admin, "اعمل كلمة مرور مؤقتة");
@@ -251,6 +288,7 @@ try {
   await client.goto(`${base}/app`);
   assert.match(client.url(), /\/login$/);
   await shot(client, "11-login");
+  await client.waitForTimeout(10_500); // three sign-ins in ten seconds is the limit, and the team above used them
   await client.getByLabel("الإيميل").fill(emails.client); await client.getByLabel("كلمة المرور").fill(temporary);
   await press(client, "دخول");
   await client.getByRole("heading", { name: "أهلا عميل تجربة" }).waitFor();

@@ -12,6 +12,7 @@ const { cairoTime } = await import("../src/lib/dates");
 const { BRIEF_FIELDS, Plan, isPlan } = await import("../src/lib/schemas");
 const math = await import("../src/lib/plan");
 const site = await import("../src/lib/site");
+const team = await import("../src/lib/team");
 const { slots } = await import("../src/lib/levels");
 
 const rejects = (p: Promise<unknown>, text: RegExp) => assert.rejects(p, (e: Error) => e instanceof flow.RuleError && text.test(e.message));
@@ -437,4 +438,37 @@ test("only real pictures go on the public site", async () => {
   assert.equal((await site.getWorks("design")).length, 1);
   assert.equal((await site.getWorks("ads")).length, 0);
   await site.removeWork((await site.getWorks())[0]!.id);
+});
+
+test("each job opens its own areas only, and the owner can't be touched from the team page", async () => {
+  const mail = `${randomUUID()}@test.example`, m = (jobs: string[], role = "team") => ({ role, jobs }) as Parameters<typeof team.can>[0];
+  assert.ok(team.can(m([], "admin"), "plan") && !team.can(m(["writer"], "client"), "plan"), "jobs mean nothing on a client's account");
+  const open = (job: string) => (["clientInfo", "clientEdit", "plan", "pieces", "pieceEdit", "design", "brand", "library", "shoots", "leads"] as const).filter((a) => team.can(m([job]), a)).join();
+  assert.equal(open("designer"), "pieces,design,brand,library");
+  assert.equal(open("writer"), "clientInfo,plan,pieces,pieceEdit,design");
+  assert.equal(open("sales"), "clientInfo,clientEdit,shoots,leads");
+  await rejects(team.addMember("سارة", mail, [], "h"), /وظيفة/);
+  await rejects(team.addMember("سارة", mail, ["admin"], "h"), /الوظيفة/);
+  await team.addMember("سارة", mail.toUpperCase(), ["designer"], "h");
+  await rejects(team.addMember("سارة", mail, ["sales"], "h"), /فيه حساب/);
+  const s = (await team.getTeam()).find((x) => x.email === mail)!;
+  await team.setJobs(s.id, ["sales", "writer"]);
+  assert.deepEqual((await team.getMember(s.id))!.jobs, ["sales", "writer"]);
+  for (const role of ["client", "admin"]) {
+    const other = randomUUID(); await run(`insert into "user" (id, name, email, role) values ($1, 'x', $2, $3)`, [other, `${other}@test.example`, role]);
+    await rejects(team.setJobs(other, ["sales"]), /الفريق/); await rejects(team.removeMember(other), /الفريق/); await rejects(team.setMemberPassword(other, "h"), /الفريق/);
+  }
+  await team.removeMember(s.id);
+  assert.equal(await team.getMember(s.id), undefined);
+});
+
+test("a designer changes the design only, and only while the piece is open", async () => {
+  const { id, items } = await withContent(), i = items.find((x) => x.design)!;
+  const design = { ...i.design!, cta: "احجز دلوقتي" };
+  await flow.saveDesign(i.id, id, design);
+  const now = (await flow.getItems(id)).find((x) => x.id === i.id)!;
+  assert.equal(now.design!.cta, "احجز دلوقتي"); assert.equal(now.caption, i.caption);
+  await rejects(flow.saveDesign(i.id, id, { ...design, style: "x" as "color" }), /مش مظبوطة/);
+  await flow.sendItems(id, i.id);
+  await rejects(flow.saveDesign(i.id, id, design), /مش هتتعدل/);
 });

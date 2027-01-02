@@ -3,7 +3,7 @@ import { UploadForm } from "@/components/brand-kit";
 import { ActionForm } from "@/components/forms";
 import { Empty } from "@/components/ui";
 import { needName, SERVICES, serviceOf } from "@/lib/services";
-import { requireAdmin } from "@/lib/session";
+import { requireArea } from "@/lib/session";
 import { getContact, getLeads, getWorks, whatsappLink } from "@/lib/site";
 import { addWork, removeLead, removeWork, saveContact, setLead } from "../actions";
 
@@ -12,8 +12,7 @@ const STATUS = { new: ["جديد", "act"], contacted: ["اتكلمنا", "wait"]
 const when = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Cairo" });
 
 export default async function Page() {
-  await requireAdmin();
-  const [leads, works, c] = await Promise.all([getLeads(), getWorks(), getContact()]);
+  const owner = (await requireArea("leads")).role === "admin", leads = await getLeads();
   return (
     <>
       <h1>طلبات الموقع</h1>
@@ -25,10 +24,18 @@ export default async function Page() {
           <div className="row">
             {l.status !== "contacted" && <ActionForm action={setLead} submit="اتكلمنا" tone="quiet"><input type="hidden" name="id" value={l.id} /><input type="hidden" name="status" value="contacted" /></ActionForm>}
             {l.status !== "closed" && <ActionForm action={setLead} submit="خلص" tone="quiet"><input type="hidden" name="id" value={l.id} /><input type="hidden" name="status" value="closed" /></ActionForm>}
-            <ActionForm action={removeLead} submit="امسح" tone="danger" ask="تمسح الطلب ده نهائي؟"><input type="hidden" name="id" value={l.id} /></ActionForm>
+            {owner && <ActionForm action={removeLead} submit="امسح" tone="danger" ask="تمسح الطلب ده نهائي؟"><input type="hidden" name="id" value={l.id} /></ActionForm>}
           </div>
         </details>))}</div> : <Empty title="لسه مفيش طلبات"><p>أي حد يملا فورم الموقع هيظهر هنا باسمه ورقمه واللي محتاجه.</p></Empty>}
+      {owner && <PublicSite />}
+    </>
+  );
+}
 
+/** What visitors see: the owner's alone. */
+async function PublicSite() {
+  const [works, c] = await Promise.all([getWorks(), getContact()]);
+  return (
       <div className="two">
         <section><h2>نماذج الشغل</h2><p className="sub">بتظهر في صفحة أعمالنا وفي صفحة الخدمة نفسها. حط بس الشغل اللي صاحبه موافق يتعرض.</p>
           {works.length > 0 && <ul className="photos">{works.map((w) => <li key={w.id}><img src={`/api/work/${w.id}`} alt={w.title} loading="lazy" /><small>{w.title}<br />{serviceOf(w.service)?.name}</small>
@@ -51,6 +58,5 @@ export default async function Page() {
             <label>لينك تيك توك<input name="tiktok" dir="ltr" defaultValue={c.tiktok} /></label>
           </ActionForm></section>
       </div>
-    </>
   );
 }

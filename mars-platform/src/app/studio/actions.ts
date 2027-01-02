@@ -1,5 +1,4 @@
 "use server";
-import { randomInt } from "node:crypto";
 import { field, lines, link, perform, picture, reelFrom, uuid, type ActionState } from "@/lib/actions";
 import { checkKey } from "@/lib/ai/claude";
 import { auth } from "@/lib/auth";
@@ -7,8 +6,9 @@ import { cairoTime } from "@/lib/dates";
 import { run, transaction } from "@/lib/db";
 import { BRIEF_FIELDS, type ContentFields } from "@/lib/schemas";
 import { encrypt } from "@/lib/secret";
-import { requireAdmin } from "@/lib/session";
+import { requireAdmin, requireArea } from "@/lib/session";
 import * as site from "@/lib/site";
+import * as team from "@/lib/team";
 import type { Project } from "@/lib/types";
 import * as flow from "@/lib/workflow";
 
@@ -28,7 +28,7 @@ export async function saveSubscription(_: ActionState, form: FormData) {
   });
 }
 export async function saveBrief(_: ActionState, form: FormData) {
-  await requireAdmin();
+  await requireArea("clientEdit");
   return perform(async () => {
     const id = project(form);
     await flow.saveBrief(id, Object.fromEntries(BRIEF_FIELDS.map((f) => [f.key, field(form, f.key)])));
@@ -36,15 +36,15 @@ export async function saveBrief(_: ActionState, form: FormData) {
   });
 }
 export async function reopenBrief(_: ActionState, form: FormData) {
-  await requireAdmin();
+  await requireArea("clientEdit");
   return perform(() => flow.reopenBrief(project(form)), "الأسئلة اتفتحت للعميل.");
 }
 export async function generatePlan(_: ActionState, form: FormData) {
-  await requireAdmin();
+  await requireArea("plan");
   return perform(() => flow.startStrategy(project(form), field(form, "instructions")), "بدأنا.");
 }
 export async function savePlan(_: ActionState, form: FormData) {
-  await requireAdmin();
+  await requireArea("plan");
   return perform(async () => {
     const id = project(form), current = await flow.latestStrategy(id);
     if (!current || current.id !== uuid(form)) throw new flow.RuleError("فيه نسخة أحدث من الخطة. حدّث الصفحة.");
@@ -60,11 +60,11 @@ export async function savePlan(_: ActionState, form: FormData) {
   });
 }
 export async function sendPlan(_: ActionState, form: FormData) {
-  await requireAdmin();
+  await requireArea("plan");
   return perform(() => flow.sendStrategy(uuid(form), project(form)), "اتبعتت للعميل.");
 }
 export async function generateContent(_: ActionState, form: FormData) {
-  await requireAdmin();
+  await requireArea("pieceEdit");
   return perform(() => flow.startContent(project(form), Number(field(form, "month"))), "بدأنا.");
 }
 /** Reads the design's fields. A slide left empty is dropped. */
@@ -74,7 +74,7 @@ function designFrom(form: FormData): ContentFields["design"] {
   return slides.length ? { style: field(form, "style") as "color", photo: field(form, "photo") || null, cta: field(form, "cta", 60), slides } : null;
 }
 export async function saveItem(_: ActionState, form: FormData) {
-  await requireAdmin();
+  await requireArea("pieceEdit");
   return perform(() => flow.saveItem(uuid(form), project(form), {
     platform: field(form, "platform") as ContentFields["platform"], format: field(form, "format") as ContentFields["format"],
     pillar: field(form, "pillar"), title: field(form, "title"), hook: field(form, "hook"), script: field(form, "script"), caption: field(form, "caption"),
@@ -82,47 +82,52 @@ export async function saveItem(_: ActionState, form: FormData) {
     design_brief: field(form, "design_brief"), needs_shoot: form.has("needs_shoot"), shot_list: lines(form, "shot_list"), design: designFrom(form), reel: reelFrom(form),
   }, field(form, "scheduled_on")));
 }
+/** The words and look of the design only, for a designer. */
+export async function saveDesign(_: ActionState, form: FormData) {
+  await requireArea("design");
+  return perform(() => flow.saveDesign(uuid(form), project(form), designFrom(form)));
+}
 export async function rewriteItem(_: ActionState, form: FormData) {
-  await requireAdmin();
+  await requireArea("pieceEdit");
   return perform(() => flow.startRewrite(uuid(form), project(form), field(form, "instructions")), "بدأنا.");
 }
 export async function removeItem(_: ActionState, form: FormData) {
-  await requireAdmin();
+  await requireArea("pieceEdit");
   return perform(async () => { await flow.deleteItem(uuid(form), project(form)); });
 }
 export async function sendContent(_: ActionState, form: FormData) {
-  await requireAdmin();
+  await requireArea("pieceEdit");
   return perform(async () => { await flow.sendItems(project(form), form.get("id") ? uuid(form) : undefined); }, "اتبعت للعميل.");
 }
 export async function saveAsset(_: ActionState, form: FormData) {
-  await requireAdmin();
+  await requireArea("pieces");
   return perform(() => flow.saveAsset(uuid(form), project(form), link(form)));
 }
 export async function publishItem(_: ActionState, form: FormData) {
-  await requireAdmin();
+  await requireArea("pieceEdit");
   return perform(() => flow.markPublished(uuid(form), project(form)));
 }
 export async function proposeShoot(_: ActionState, form: FormData) {
-  await requireAdmin();
+  await requireArea("shoots");
   return perform(() => flow.proposeShoot(project(form), cairoTime(field(form, "starts_at")), field(form, "location", 500), field(form, "notes", 2000)), "اتبعت للعميل.");
 }
 export async function moveShoot(_: ActionState, form: FormData) {
-  await requireAdmin();
+  await requireArea("shoots");
   return perform(() => flow.moveShoot(uuid(form), project(form), cairoTime(field(form, "starts_at"))), "اتبعت للعميل.");
 }
 export async function finishShoot(_: ActionState, form: FormData) {
-  await requireAdmin();
+  await requireArea("shoots");
   return perform(() => flow.finishShoot(uuid(form), project(form)));
 }
 export async function verifyChannel(_: ActionState, form: FormData) {
-  await requireAdmin();
+  await requireArea("clientEdit");
   return perform(async () => {
     const access = form.get("ok") ? "verified" : "none";
     await run("update channels set access = $3 where id = $1 and project_id = $2", [uuid(form), project(form), access]);
   });
 }
 export async function addResource(_: ActionState, form: FormData) {
-  await requireAdmin();
+  await requireArea("library");
   return perform(async () => {
     const kind = field(form, "kind"), title = field(form, "title", 200);
     if (!["design", "editing"].includes(kind) || !title) throw new flow.RuleError("اكتب الاسم واختار النوع.");
@@ -131,7 +136,7 @@ export async function addResource(_: ActionState, form: FormData) {
   }, "اتضاف.");
 }
 export async function removeResource(_: ActionState, form: FormData) {
-  await requireAdmin();
+  await requireArea("library");
   return perform(async () => { await run("delete from resources where id = $1", [uuid(form)]); });
 }
 export async function saveSettings(_: ActionState, form: FormData) {
@@ -142,12 +147,14 @@ export async function saveSettings(_: ActionState, form: FormData) {
     await run("update settings set playbook = $1, meta_business_id = $2, team_review = $3", [field(form, "playbook", 30_000), meta, form.has("team_review")]);
   });
 }
+async function newPassword() {
+  const password = team.temporaryPassword();
+  return { password, hash: await (await auth.$context).password.hash(password) };
+}
 /** Gives a locked-out client a temporary password and signs out their devices. */
 export async function resetPassword(_: ActionState, form: FormData): Promise<ActionState> {
   await requireAdmin();
-  const letters = "abcdefghjkmnpqrstuvwxyz23456789";
-  const password = Array.from({ length: 14 }, () => letters[randomInt(letters.length)]).join("");
-  const hash = await (await auth.$context).password.hash(password);
+  const { password, hash } = await newPassword();
   return perform(() => transaction(async (tx) => {
     const owner = "(select u.id from projects p join \"user\" u on u.id = p.owner_id where p.id = $1 and u.role = 'client')";
     const values = [project(form)];
@@ -178,7 +185,7 @@ export async function rejectPayment(_: ActionState, form: FormData) {
   return perform(() => flow.rejectPayment(uuid(form), project(form)));
 }
 export async function closeRequest(_: ActionState, form: FormData) {
-  await requireAdmin();
+  await requireArea("clientEdit");
   return perform(async () => { await run("update team_requests set done = true where id = $1 and project_id = $2", [uuid(form), project(form)]); });
 }
 function whole(form: FormData, name: string, min: number, max: number, label: string) {
@@ -222,22 +229,22 @@ export async function savePaymentInfo(_: ActionState, form: FormData) {
   return perform(async () => { await run("update settings set payment_info = $1", [field(form, "payment_info", 2000)]); });
 }
 export async function addMedia(_: ActionState, form: FormData) {
-  await requireAdmin();
+  await requireArea("brand");
   return perform(async () => flow.addMedia(project(form), field(form, "kind"), await picture(form), field(form, "note", 300)), "اترفعت.");
 }
 export async function removeMedia(_: ActionState, form: FormData) {
-  await requireAdmin();
+  await requireArea("brand");
   return perform(async () => { await flow.removeMedia(uuid(form), project(form)); });
 }
 export async function saveColors(_: ActionState, form: FormData) {
-  await requireAdmin();
+  await requireArea("brand");
   return perform(() => flow.saveColors(project(form), [field(form, "main"), field(form, "second")]));
 }
 
 // ---------- The company site ----------
 
 export async function setLead(_: ActionState, form: FormData) {
-  await requireAdmin();
+  await requireArea("leads");
   return perform(() => site.setLead(uuid(form), field(form, "status")));
 }
 export async function removeLead(_: ActionState, form: FormData) {
@@ -260,4 +267,26 @@ export async function saveContact(_: ActionState, form: FormData) {
     const phone = (name: string) => field(form, name) && site.phoneNumber(field(form, name, 40)), url = (name: string) => field(form, name) && link(form, name);
     await site.saveContact({ whatsapp: phone("whatsapp"), phone: phone("phone"), email, address: field(form, "address", 300), facebook: url("facebook"), instagram: url("instagram"), tiktok: url("tiktok") });
   });
+}
+
+// ---------- The team, run by the owner only ----------
+
+const jobsFrom = (form: FormData) => form.getAll("jobs").map(String);
+export async function addMember(_: ActionState, form: FormData) {
+  await requireAdmin();
+  const { password, hash } = await newPassword(), email = field(form, "email", 200);
+  return perform(() => team.addMember(field(form, "name", 100), email, jobsFrom(form), hash), `اتضاف. الدخول: ${email.toLowerCase()} وكلمة المرور المؤقتة: ${password} (انسخها دلوقتي، مش هتظهر تاني)`);
+}
+export async function setJobs(_: ActionState, form: FormData) {
+  await requireAdmin();
+  return perform(() => team.setJobs(uuid(form), jobsFrom(form)));
+}
+export async function resetMemberPassword(_: ActionState, form: FormData) {
+  await requireAdmin();
+  const { password, hash } = await newPassword();
+  return perform(() => team.setMemberPassword(uuid(form), hash), `كلمة المرور المؤقتة: ${password} (انسخها دلوقتي، مش هتظهر تاني)`);
+}
+export async function removeMember(_: ActionState, form: FormData) {
+  await requireAdmin();
+  return perform(() => team.removeMember(uuid(form)));
 }

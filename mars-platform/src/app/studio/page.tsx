@@ -4,8 +4,9 @@ import { KeepFresh } from "@/components/forms";
 import { Empty, Tag } from "@/components/ui";
 import { pieces, reelsCount } from "@/lib/count";
 import { rows } from "@/lib/db";
-import { requireAdmin } from "@/lib/session";
+import { requireTeam } from "@/lib/session";
 import { newLeads } from "@/lib/site";
+import { can, type Area } from "@/lib/team";
 import { DRAWN } from "@/lib/workflow";
 
 export const metadata: Metadata = { title: "الاستوديو" };
@@ -16,7 +17,7 @@ type Row = {
 const n = (sql: string) => `(select count(*)::int from ${sql})`;
 
 export default async function Studio() {
-  await requireAdmin();
+  const me = await requireTeam();
   const list = await rows<Row>(`
     select p.id, p.status, u.name,
       (select package_name from payments y where y.project_id = p.id and y.status = 'pending') as payment,
@@ -39,27 +40,28 @@ export default async function Studio() {
     from projects p join "user" u on u.id = p.owner_id where u.role = 'client' order by p.created_at desc`);
 
   const tasks = list.flatMap((r) => {
-    const t: [text: string, tab: string][] = [];
-    if (r.payment) t.push([`دفع باقة ${r.payment}. اتأكد إن الفلوس وصلت`, "overview"]);
-    else if (r.status === "lead" && r.briefed) t.push(["خلص ملف نشاطه ولسه ما دفعش", "overview"]);
-    if (r.requests) t.push(["طلب حاجة محتاجة رد منك", "overview"]);
-    if (r.status !== "active") return t.map(([text, tab]) => ({ r, text, tab }));
-    if (r.booking) t.push([`حجز تصوير ${reelsCount(r.booking)}. اتأكد إن الفلوس وصلت`, "shoots"]);
-    if (r.shoot_moves) t.push(["طلب ميعاد تصوير تاني", "shoots"]);
-    if (r.to_shoot) t.push([`جلسة تصوير مطلوبة لـ ${pieces(r.to_shoot)}`, "shoots"]);
-    if (r.shoots_due) t.push(["ميعاد التصوير عدّى. لو صورت، علّم الجلسة إنها خلصت", "shoots"]);
-    if (r.failed) t.push(["الذكاء الاصطناعي ما كملش شغل. محتاج إعادة", r.plan === "approved" ? "content" : "plan"]);
-    if (r.plan === "draft") t.push(["الخطة جاهزة لمراجعتك", "plan"]);
-    if (r.plan === "changes_requested") t.push(["طلب تعديل في الخطة", "plan"]);
-    if (r.changes) t.push([`طلب تعديل في ${pieces(r.changes)}`, "content"]);
-    if (r.drafts) t.push([`محتوى جاهز لمراجعتك: ${pieces(r.drafts)}`, "content"]);
-    if (r.to_produce) t.push([`محتاج مونتاج: ${pieces(r.to_produce)}`, "content"]);
-    if (r.to_publish) t.push([`ميعاد النشر وصل لـ ${pieces(r.to_publish)}`, "content"]);
-    if (r.grants) t.push(["ادّى صلاحية حساب. اتأكد إنها وصلت", "overview"]);
-    if (r.plan === "approved" && r.months > 0 && r.months < 3 && r.month_end) t.push([`محتوى الشهر ${r.months} معتمد. جهز الشهر ${r.months + 1}`, "content"]);
-    return t.map(([text, tab]) => ({ r, text, tab }));
+    const t: [text: string, tab: string, who: Area | "owner"][] = [];
+    const mine = () => t.filter(([, , who]) => (who === "owner" ? me.role === "admin" : can(me, who))).map(([text, tab]) => ({ r, text, tab }));
+    if (r.payment) t.push([`دفع باقة ${r.payment}. اتأكد إن الفلوس وصلت`, "overview", "owner"]);
+    else if (r.status === "lead" && r.briefed) t.push(["خلص ملف نشاطه ولسه ما دفعش", "overview", "clientEdit"]);
+    if (r.requests) t.push(["طلب حاجة محتاجة رد منك", "overview", "clientEdit"]);
+    if (r.status !== "active") return mine();
+    if (r.booking) t.push([`حجز تصوير ${reelsCount(r.booking)}. اتأكد إن الفلوس وصلت`, "shoots", "owner"]);
+    if (r.shoot_moves) t.push(["طلب ميعاد تصوير تاني", "shoots", "shoots"]);
+    if (r.to_shoot) t.push([`جلسة تصوير مطلوبة لـ ${pieces(r.to_shoot)}`, "shoots", "shoots"]);
+    if (r.shoots_due) t.push(["ميعاد التصوير عدّى. لو صورت، علّم الجلسة إنها خلصت", "shoots", "shoots"]);
+    if (r.failed) t.push(["الذكاء الاصطناعي ما كملش شغل. محتاج إعادة", r.plan === "approved" ? "content" : "plan", "plan"]);
+    if (r.plan === "draft") t.push(["الخطة جاهزة لمراجعتك", "plan", "plan"]);
+    if (r.plan === "changes_requested") t.push(["طلب تعديل في الخطة", "plan", "plan"]);
+    if (r.changes) t.push([`طلب تعديل في ${pieces(r.changes)}`, "content", "pieceEdit"]);
+    if (r.drafts) t.push([`محتوى جاهز لمراجعتك: ${pieces(r.drafts)}`, "content", "pieceEdit"]);
+    if (r.to_produce) t.push([`محتاج مونتاج: ${pieces(r.to_produce)}`, "content", "design"]);
+    if (r.to_publish) t.push([`ميعاد النشر وصل لـ ${pieces(r.to_publish)}`, "content", "pieceEdit"]);
+    if (r.grants) t.push(["ادّى صلاحية حساب. اتأكد إنها وصلت", "overview", "clientEdit"]);
+    if (r.plan === "approved" && r.months > 0 && r.months < 3 && r.month_end) t.push([`محتوى الشهر ${r.months} معتمد. جهز الشهر ${r.months + 1}`, "content", "pieceEdit"]);
+    return mine();
   });
-  const waiting = await newLeads(), title = (r: Row) => r.business || r.name;
+  const waiting = can(me, "leads") ? await newLeads() : 0, title = (r: Row) => r.business || r.name;
 
   return (
     <>

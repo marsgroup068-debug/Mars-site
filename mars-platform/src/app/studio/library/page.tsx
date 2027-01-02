@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { ActionForm } from "@/components/forms";
 import { rows } from "@/lib/db";
-import { requireAdmin } from "@/lib/session";
+import { requireArea } from "@/lib/session";
 import type { Resource } from "@/lib/types";
 import { addResource, removeResource } from "../actions";
 
 export const metadata: Metadata = { title: "القوالب والموارد" };
 export default async function Page() {
-  await requireAdmin();
+  await requireArea("library");
   const [list, clients] = await Promise.all([
     rows<Resource & { client: string | null }>(`select r.*, coalesce(p.brief->>'business_name', u.name) as client from resources r
       left join projects p on p.id = r.project_id left join "user" u on u.id = p.owner_id order by r.created_at desc`),
