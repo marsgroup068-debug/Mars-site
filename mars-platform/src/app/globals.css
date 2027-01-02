@@ -206,3 +206,7 @@ details.shoot { background: #fff; border: 0; border-radius: 10px; margin-top: 16
 @media (max-width: 860px) { .piece.drawn { grid-template-columns: minmax(0, 1fr); } .decide { gap: 8px; } .decide .answer { gap: 8px; } .decide .btn { padding-inline: 14px; } }
 .notice.good { background: #e3f3ea; }
 .items summary.person { grid-template-columns: minmax(0, 1fr) auto; }
+.mic { flex: 0 0 48px; width: 48px; height: 48px; padding: 0; display: grid; place-items: center; border: 1px solid #8b8b8b; border-radius: 50%; background: #fff; color: inherit; cursor: pointer; } .mic svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .mic:disabled { opacity: .5; cursor: default; }
+.mic.on { background: var(--red); border-color: var(--red); color: #fff; animation: listening 1.6s infinite; } .mic.on svg { fill: currentColor; } @keyframes listening { 0% { box-shadow: 0 0 0 0 rgb(207 31 60 / .45); } 100% { box-shadow: 0 0 0 14px rgb(207 31 60 / 0); } } @media (prefers-reduced-motion: reduce) { .mic.on { animation: none; box-shadow: 0 0 0 4px rgb(207 31 60 / .3); } }
+/* On a phone the box and the microphone stay in view under the conversation. */
+@media (max-width: 700px) { .chat .lines { height: 32dvh; } }

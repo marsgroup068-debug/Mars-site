@@ -107,9 +107,24 @@ try {
     "الفرع وواتساب، والفرع أكتر", "400 طلب في الشهر", "60 زائر في اليوم، و7 من 10 بيشتروا", "كاش وفيزا، والتوصيل في نفس اليوم", "الباريستا بيرد بعد ساعة تقريبا",
     "كافيه أ وكافيه ب", "هم أقرب للمترو وإحنا قهوتنا أحسن", "إنستجرام 3 آلاف متابع", "بوستات من غير خطة", "لا", "هادي وخفيف الدم", "المكان متاح الصبح",
     "نملى الصبح في وسط الأسبوع", "10 آلاف جنيه", "600 طلب", "منيو صيفي", "من غير تصوير زباين"];
+  // Answering by voice, with the browser's speech-to-text played by the test
+  assert.match((await client.goto(`${base}/app/interview`)).headers()["permissions-policy"], /microphone=\(self\)/);
+  const box = client.getByLabel("رسالتك"), mic = client.getByRole("button", { name: "اتكلم بدل الكتابة" }), off = client.getByRole("button", { name: "وقّف التسجيل" });
+  const says = (text) => client.waitForFunction((t) => document.querySelector(".chat textarea").value === t, text, { timeout: 3000 });
+  await client.evaluate(() => { delete window.SpeechRecognition; delete window.webkitSpeechRecognition; }); await mic.click(); await client.getByText(/مش بيحوّل الكلام لكتابة/).waitFor();
+  await client.evaluate(() => { window.webkitSpeechRecognition = class { start() { window.mic = this; this.live = true; window.starts = (window.starts ?? 0) + 1; } stop() {} abort() { this.live = false; } }; window.hear = (...said) => window.mic.onresult?.({ results: said.map((transcript) => [{ transcript }]) }); });
+  await box.fill("اسمه"); await mic.click(); await off.waitFor(); assert.equal(await client.evaluate(() => mic.lang), "ar-EG");
+  await client.evaluate(() => hear("كافيه")); await client.evaluate(() => hear("كافيه زحل ")); await says("اسمه كافيه زحل"); // a longer guess replaces the shorter one
+  await client.evaluate(() => { mic.onend(); hear("في المعادي"); }); await says("اسمه كافيه زحل في المعادي"); // it carries on after a pause
+  assert.equal(await client.evaluate(() => starts), 2);
+  await shot(client, "voice"); await client.setViewportSize({ width: 375, height: 780 }); await shot(client, "voice-phone"); await client.setViewportSize({ width: 1280, height: 860 });
+  await box.fill("كافيه"); await mic.waitFor(); assert.equal(await client.evaluate(() => { hear("متأخر"); return mic.live; }), false); await client.waitForTimeout(300); await says("كافيه"); // typing takes over from the voice
+  await mic.click(); await client.evaluate(() => mic.onerror({ error: "not-allowed" })); await client.getByText(/المايك مقفول/).waitFor(); await mic.waitFor();
+  await mic.click(); await client.evaluate(() => mic.onend()); await mic.waitFor(); await box.fill("");
   for (const [i, a] of answers.entries()) {
-    await client.getByLabel("رسالتك").fill(a);
+    if (i) await box.fill(a); else { await mic.click(); await client.evaluate((t) => hear(t), a); }
     await press(client, "ابعت");
+    if (!i) assert.equal(await client.evaluate(() => mic.live), false, "sending closes the microphone");
     await client.locator(".them:not(.typing)").nth(i + 1).waitFor();
     if (i === 6) { await shot(client, "03-interview"); }
   }
