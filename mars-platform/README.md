@@ -42,6 +42,7 @@ node --env-file=.env.local tests/e2e.mjs                  # في ترمينال 
 - الفولدر: `mars-platform`
 - Build: `npm ci --include=dev && npm run build`
 - Start: `npm run migrate && npm start`
+- لو السيرفر 1 جيجا والتنزيل وقف (`Killed` أو `ETIMEDOUT`): خلي أمر التنزيل `rm -rf /tmp/mars-npm && NODE_OPTIONS=--network-family-autoselection-attempt-timeout=5000 npm ci --include=dev --cache /tmp/mars-npm --maxsockets 6 && rm -rf /tmp/mars-npm`.
 - المتغيرات: كل اللي في `.env.example`، و `BETTER_AUTH_URL` هو عنوان الموقع بـ https.
 
 على Supabase: استخدم مشروع جديد، مش مشروع السيستم الداخلي الحالي.
